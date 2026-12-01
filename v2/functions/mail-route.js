@@ -84,7 +84,8 @@ export async function checkRecipients(db, to) {
   const known = new Set();
   await Promise.all(KNOWN_SOURCES.map(([c, f]) => db.collection(c).get().then(s => s.docs.forEach(d => {
     const v = at(d.data(), f);
-    if (typeof v === 'string' && v.trim()) known.add(low(v));
+    /* careRouting's addresses may be a list with commas (Church settings, 1 Dec 2026): each one is known */
+    if (typeof v === 'string' && v.trim()) v.split(',').map(low).filter(Boolean).forEach((a) => known.add(a));
   }))));
   const unknown = want.filter(a => !known.has(a));
   if (unknown.length) return { refused: 'Recipient not known to the hub (' + unknown.length + ')' };

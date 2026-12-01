@@ -51,7 +51,7 @@ This page holds the church's settings that only master admins change: the hub's 
 1. Under **Who gets told** there are three boxes: **Requests for pastoral care**, **Concerns about someone (pastoral)** and **Prayer requests**.
 2. In each, start typing a name in **Add a person** and pick them from the list. They are added straight away. Or press **Add**.
 3. To take someone off, press the **×** on their name.
-4. You can also type **A dedicated address** for each, such as a pastoral team email address. It is optional.
+4. You can also type **Dedicated addresses** for each, such as a pastoral team email address. It is optional. You can type up to five, with a comma between them.
 5. Press **Save who gets told**.
 
 ## API.Bible key

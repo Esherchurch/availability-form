@@ -17,7 +17,7 @@ import { initializeApp } from 'firebase-admin/app';
 import { getFirestore } from 'firebase-admin/firestore';
 import { scopedDb } from './church-scope.js';
 import { sgAddresses, sgLeadAddress } from './sg-mail.js';
-import { onWorry, runChecksReminders } from './notify.js';
+import { onWorry, onPrayer, runChecksReminders } from './notify.js';
 import { runTwoAdultsMail, londonDay } from './sg-warnings.js';
 import { checkRecipients } from './mail-route.js';
 
@@ -128,4 +128,26 @@ test('the DBS and training expiry mail goes to the lead\'s address: the typed on
   const lead = mails.filter((m) => m.kind === 'notify-checks-lead');
   assert.equal(r.leads, 1, JSON.stringify(r));
   assert.deepEqual(lead.map((m) => m.to), [['safeguarding@thechurch.example.invalid']]);
+});
+
+/* CHURCH SETTINGS, "WHO GETS TOLD": up to five dedicated addresses (Martin, 1 Dec 2026: prayer requests
+   to the office and to Ryan). Each is emailed, each is known to the mail route, and an empty list still
+   falls back to the safeguarding lead and deputy. */
+test('a prayer request reaches every dedicated address in the list, and the mail route knows each', async () => {
+  await church();
+  await db.doc('careRouting/main').set({ prayer: { memberIds: [], email: 'office@example.invalid, ryan.example@example.invalid' } });
+  const { mails, deps } = catching();
+  await onPrayer(deps, wid(), { by: 'u_someone', share: '' });
+  const to = mails.flatMap((m) => m.to).map((x) => String(x).trim().toLowerCase()).sort();
+  assert.deepEqual(to, ['office@example.invalid', 'ryan.example@example.invalid'], JSON.stringify(mails));
+  assert.deepEqual(await checkRecipients(db, ['office@example.invalid', 'Ryan.Example@example.invalid']), { ok: true });
+});
+
+test('with nobody named and no address, prayer still goes to the safeguarding lead and deputy', async () => {
+  await church();
+  await db.doc('careRouting/main').set({ prayer: { memberIds: [], email: '' } });
+  const { mails, deps } = catching();
+  await onPrayer(deps, wid(), { by: 'u_someone', share: '' });
+  const to = mails.flatMap((m) => m.to).map((x) => String(x).trim().toLowerCase()).sort();
+  assert.deepEqual(to, ['u_deputy@example.invalid', 'u_lead@example.invalid'], JSON.stringify(mails));
 });

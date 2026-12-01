@@ -342,8 +342,9 @@
           '<div class="addrow"><label class="sr" for="add-' + k[0] + '">Add a person</label>' +
             '<input class="inp" id="add-' + k[0] + '" list="care-people" placeholder="Add a person: start typing a name">' +
             '<button type="button" class="btn sec" data-add="' + k[0] + '">Add</button></div>' +
-          '<div class="field" style="margin:10px 0 0"><label for="em-' + k[0] + '">A dedicated address <span class="hint">(optional)</span></label>' +
-            '<input class="inp" id="em-' + k[0] + '" type="email" maxlength="200" value="' + esc(r.email || '') + '" placeholder="For example a pastoral team address"></div>' +
+          /* Up to five addresses, a comma between them (Martin, 1 Dec 2026: prayer requests to two). */
+          '<div class="field" style="margin:10px 0 0"><label for="em-' + k[0] + '">Dedicated addresses <span class="hint">(optional; up to five, with a comma between them)</span></label>' +
+            '<input class="inp" id="em-' + k[0] + '" type="email" multiple maxlength="200" value="' + esc(r.email || '') + '" placeholder="For example a pastoral team address"></div>' +
         '</fieldset>';
       }).join('') +
       '<fieldset class="ck"><legend>Safeguarding concerns</legend><p class="hint" style="margin:0">' +
@@ -372,10 +373,15 @@
     });
     document.getElementById('care-save').onclick = saveCare;
   }
+  /* The box's addresses as the rules keep them: lower case, no repeats, "a@x, b@y" (careKinds). */
+  function addressList(v) {
+    var seen = {};
+    return String(v || '').toLowerCase().split(/[,;\s]+/).filter(function (a) { if (!a || seen[a]) return false; seen[a] = 1; return true; });
+  }
   function keepEmails() {
     CARE_KINDS.forEach(function (k) {
       var el = document.getElementById('em-' + k[0]);
-      if (el) { R[k[0]] = R[k[0]] || { memberIds: [], email: '' }; R[k[0]].email = el.value.trim().toLowerCase(); }
+      if (el) { R[k[0]] = R[k[0]] || { memberIds: [], email: '' }; R[k[0]].email = addressList(el.value).join(', '); }
     });
   }
   /* A name typed or picked in kind k's box, if it matches the address book:
@@ -402,14 +408,16 @@
     keepEmails();
     var office = String(D.enquiryEmail || '').trim().toLowerCase(), isOffice = false;
     for (var i = 0; i < CARE_KINDS.length; i++) {
-      var e = (R[CARE_KINDS[i][0]] || {}).email || '';
-      if (e && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { toast('That address does not look right: ' + e); return; }
+      var e = (R[CARE_KINDS[i][0]] || {}).email || '', list = addressList(e);
+      var wrong = list.filter(function (a) { return !/^[^@\s,]+@[^@\s,]+\.[^@\s,]+$/.test(a); })[0];
+      if (wrong) { toast('That address does not look right: ' + wrong); return; }
+      if (list.length > 5 || e.length > 200) { toast('Up to five addresses, 200 letters in all.'); return; }
       /* NEVER A DEFAULT TO THE OFFICE, BUT THE CHURCH MAY CHOOSE IT (Martin,
          14 Oct 2026): "I said it cannot default to that. Some churches the
          vicar is the safeguarding lead and the church office address."
          Nothing ever falls back to the office; a church that types it in on
          purpose may, with a reminder of who reads it. */
-      if (e && office && e === office) isOffice = true;
+      if (office && list.indexOf(office) !== -1) isOffice = true;
     }
     var savedMsg = isOffice ? 'Saved. That is also the church office’s address: make sure only the right person reads that inbox.' : 'Saved.';
     var u = EGBCAuth.user() || {}, body = { updatedAt: new Date().toISOString(), updatedBy: u.uid || '' };

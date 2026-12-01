@@ -3847,6 +3847,13 @@ await check('  nor the church office', 'deny',
   () => setDoc(doc(as('officeAdmin'), 'careRouting', 'main'), { care: { memberIds: [], email: '' }, updatedBy: PEOPLE.officeAdmin.uid }));
 await check('  and an address that is not an address is refused', 'deny',
   () => setDoc(doc(as('martin'), 'careRouting', 'main'), { care: { memberIds: [], email: 'not an address' }, updatedBy: 'u_martin' }));
+/* Up to five addresses, ", " between them (Martin, 1 Dec 2026: prayer requests to two). */
+const careList = (email) => () => setDoc(doc(as('martin'), 'careRouting', 'main'), { care: { memberIds: [], email: '' },
+  pastoral: { memberIds: [], email: '' }, prayer: { memberIds: [], email }, updatedAt: 'x', updatedBy: 'u_martin' });
+await check('  two addresses with a comma between them are kept', 'allow', careList('office@example.invalid, ryan@example.invalid'));
+await check('  five are', 'allow', careList(['a', 'b', 'c', 'd', 'e'].map((x) => x + '@example.invalid').join(', ')));
+await check('  six are refused', 'deny', careList(['a', 'b', 'c', 'd', 'e', 'f'].map((x) => x + '@example.invalid').join(', ')));
+await check('  and one that is not an address among them is refused', 'deny', careList('office@example.invalid, not an address'));
 await check('anyone signed in reads whether a lead is set (careRouting/status)', 'allow',
   () => getDoc(doc(as('samy'), 'careRouting', 'status')));
 await check('  but nobody writes it from a page', 'deny',

@@ -534,7 +534,9 @@ async function named(db, kind) {
   const r = await db.collection('careRouting').doc('main').get();
   const k = (r.exists && r.data()[kind]) || {};
   const ids = Array.isArray(k.memberIds) ? k.memberIds.filter(Boolean) : [];
-  return { uids: Object.values(await uidsForMembers(db, ids)), email: String(k.email || '').trim() };
+  /* email: up to five addresses, a comma between them (Church settings, Martin, 1 Dec 2026); a list for careSend */
+  const email = String(k.email || '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean);
+  return { uids: Object.values(await uidsForMembers(db, ids)), email };
 }
 /* Tell them. An address is emailed the same plain words as a phone: that something has come in,
    never what it says. email is one address or a list of them (the safeguarding lead's and deputy's,
@@ -584,7 +586,7 @@ export async function onWorry(deps, id, w) {
      1 Dec 2026; it was the phones only). */
   if (w.kind === 'safeguarding') return careSend(deps, { what, uids: await leadUids(db), email: await leadAddresses(db), not });
   const n = await named(db, w.kind);
-  if (!n.uids.length && !n.email) return careSend(deps, { what, uids: await leadUids(db), email: await leadAddresses(db), not });
+  if (!n.uids.length && !n.email.length) return careSend(deps, { what, uids: await leadUids(db), email: await leadAddresses(db), not });
   return careSend(deps, { what, uids: n.uids, email: n.email, not });
 }
 
@@ -599,7 +601,7 @@ export async function onPrayer(deps, id, p) {
     const s = await db.collection('prayerSettings').doc('main').get();
     uids = uids.concat(await teamUids(db, s.exists ? String(s.data().prayerTeam || '') : ''));
   }
-  if (!uids.length && !n.email) uids = await leadUids(db);
+  if (!uids.length && !n.email.length) uids = await leadUids(db);
   return careSend(deps, { what: 'prayer', uids, email: n.email, not: [p.by] });
 }
 

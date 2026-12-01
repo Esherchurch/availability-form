@@ -269,7 +269,7 @@ function careKinds(d) {
 return d.keys().hasOnly(['memberIds', 'email'])
 && d.get('memberIds', []) is list && d.get('memberIds', []).size() <= 20
 && d.get('email', '') is string && d.get('email', '').size() <= 200
-&& (d.get('email', '') == '' || d.get('email', '').matches('^[^@ ]+@[^@ ]+[.][^@ ]+$'));
+&& (d.get('email', '') == '' || d.get('email', '').matches('^[^@ ,]+@[^@ ,]+[.][^@ ,]+(, [^@ ,]+@[^@ ,]+[.][^@ ,]+){0,4}$'));
 }
 match /careRouting/{id} {
 allow read: if (id == 'main' && active())

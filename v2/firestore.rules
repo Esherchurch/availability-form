@@ -784,7 +784,8 @@ service cloud.firestore {
       return d.keys().hasOnly(['memberIds', 'email'])
              && d.get('memberIds', []) is list && d.get('memberIds', []).size() <= 20
              && d.get('email', '') is string && d.get('email', '').size() <= 200
-             && (d.get('email', '') == '' || d.get('email', '').matches('^[^@ ]+@[^@ ]+[.][^@ ]+$'));
+             // one address, or up to five with ", " between them (Martin, 1 Dec 2026: prayer requests to two)
+             && (d.get('email', '') == '' || d.get('email', '').matches('^[^@ ,]+@[^@ ,]+[.][^@ ,]+(, [^@ ,]+@[^@ ,]+[.][^@ ,]+){0,4}$'));
     }
     match /careRouting/{id} {
       // Which members are named, and a church address: nothing private, and
