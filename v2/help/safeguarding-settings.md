@@ -10,9 +10,12 @@ This page sets who looks after safeguarding, and the periods and rules that ever
 ## Name the safeguarding lead and deputy (admins)
 1. Under **Who looks after safeguarding**, choose the **Safeguarding lead** and the **Deputy** for each building.
 2. If there is more than one building, pick the one whose lead the forms reach first.
-3. Add **The lead's phone number (optional)**. It shows beside "call 999" on the "I'm worried" form.
-4. Press **Save the settings**.
+3. If their mail should go somewhere else, type it in **The lead's email** or **The deputy's email** under each building. For example a shared mailbox such as safeguarding@yourchurch.org.
+4. Add **The lead's phone number (optional)**. It shows beside "call 999" on the "I'm worried" form.
+5. Press **Save the settings**.
 - Only adults are offered. The lead and the deputy must be two different people.
+- An empty email box means that person's own address. Who is named does not change either way.
+- Anyone who can read a shared mailbox will see that a concern has come in. The email says only that; the concern itself is read on the hub.
 - Until a lead is named, concerns, requests for care and prayer requests cannot be sent.
 
 ## Set how long form answers last

@@ -60,7 +60,11 @@ export const KNOWN_SOURCES = [
   ['careRouting', 'prayer.email'],
   /* Somebody invited to one meeting by name and address (main window,
      28 Oct 2026; functions/meeting-manage.js). */
-  ['meetingGuests', 'email']
+  ['meetingGuests', 'email'],
+  /* The typed address for a building's safeguarding lead and deputy - a
+     role mailbox such as safeguarding@ (Martin, 1 Dec 2026; sg-mail.js). */
+  ['bookingSettings', 'safeguardingLeadEmail'],
+  ['bookingSettings', 'safeguardingDeputyEmail']
 ];
 export const HOURLY_RECIPIENTS = 2000;
 /* Church HQ's whole Resend account, every church together (batch 8): its own

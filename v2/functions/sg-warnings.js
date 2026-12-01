@@ -28,6 +28,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { onSchedule } from 'firebase-functions/v2/scheduler';
 import { getFirestore, FieldPath } from 'firebase-admin/firestore';
 import { featureOn } from './features.js';
+import { sgAddresses } from './sg-mail.js';
 import { usesPart } from './parts.js';
 import { readTeamJobs, teamsFor } from './team-jobs.js';
 import { makeSender } from './public-mail.js';
@@ -221,12 +222,8 @@ export const sgWarningsNow = onCall({ region: REGION }, async (req) => {
 export async function runTwoAdultsMail({ db: dbi, send, at = new Date(), hub = '' }) {
   const today = londonDay(at), day = Core.plus(today, 2), st = await settingsOf(dbi), mailed = [];
   for (const site of await rows(dbi.collection('sites').where('active', '==', true))) {
-    const b = (await dbi.collection('bookingSettings').doc(site.id).get()).data() || {};
-    const to = [];
-    for (const mid of [b.safeguardingLead, b.safeguardingDeputy].filter(Boolean)) {
-      const a = (await dbi.collection('addressBook').doc(mid).get()).data();
-      if (a && a.email) to.push(String(a.email).toLowerCase());
-    }
+    /* The lead's and deputy's mail: a typed role address where one is set (sg-mail.js, Martin, 1 Dec 2026). */
+    const to = await sgAddresses(dbi, site.id);
     if (!to.length) continue;
     const groups = (await rows(dbi.collection('kidsGroups').where('siteId', '==', site.id))).filter((g) => g.active !== false)
       .map((g) => ({ id: g.id, name: String(g.name || 'A group').slice(0, 80), day: g.day, leaderIds: g.leaderIds || [] }));

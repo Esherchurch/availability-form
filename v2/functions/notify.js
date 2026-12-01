@@ -29,6 +29,7 @@ const Safeguarding = require('./safeguarding-core.cjs');
 /* The hub's address is made from the church's short name, never typed
    (hub-address.js; EGBC's own until it moves to churchhq.co.uk). */
 import { hubAddressOf } from './hub-address.js';
+import { sgAddresses, sgLeadAddress } from './sg-mail.js';
 
 /* What FCM says about a phone that has gone: the app was removed, or the
    token is not one. Either way it will never answer again. */
@@ -195,6 +196,7 @@ export async function send(deps, o) {
       dryRun: true, wouldPhones, wouldEmail: plan.email.length, skipped: plan.skipped.length });
     console.info('[notify] switched off: ' + o.type + ' would reach ' + wouldPhones + ' phone(s) and email '
       + plan.email.length + ' - nothing sent');
+    if (Array.isArray(o.emailedTo)) plan.email.forEach((e) => o.emailedTo.push(String(e.email || '').trim().toLowerCase()));
     return { phones: 0, emailed: 0, none: uids.length, dryRun: true, wouldPhones, wouldEmail: plan.email.length };
   }
 
@@ -237,6 +239,9 @@ export async function send(deps, o) {
   await db.collection('notifyLog').add({ type: o.type, siteId: o.siteId || '', by: o.by || '',
     at: now.toISOString(), phones, emailed, skipped: plan.skipped.length });
 
+  /* o.emailedTo, when given, gets the addresses this has just mailed, so careSend does not mail one twice
+     (1 Dec 2026). Filled in, never returned: some callers hand this result to the page (callParent). */
+  if (Array.isArray(o.emailedTo)) plan.email.forEach((e) => o.emailedTo.push(String(e.email || '').trim().toLowerCase()));
   return { phones, emailed, none: plan.skipped.length + plan.email.length - emailed };
 }
 
@@ -531,23 +536,37 @@ async function named(db, kind) {
   const ids = Array.isArray(k.memberIds) ? k.memberIds.filter(Boolean) : [];
   return { uids: Object.values(await uidsForMembers(db, ids)), email: String(k.email || '').trim() };
 }
-/* Tell them. An address is emailed the same plain words as a phone. */
+/* Tell them. An address is emailed the same plain words as a phone: that something has come in,
+   never what it says. email is one address or a list of them (the safeguarding lead's and deputy's,
+   sg-mail.js, Martin, 1 Dec 2026), each emailed once. */
 async function careSend(deps, { what, uids, email, not }) {
   const keep = [...new Set(uids)].filter((u) => u && !not.includes(u));
-  const out = await send(deps, { uids: keep, type: 'care', by: '', siteId: '', data: { what } });
-  if (email) {
+  const emailedTo = [];
+  const out = await send(deps, { uids: keep, type: 'care', by: '', siteId: '', data: { what }, emailedTo });
+  /* Not an address send() has just mailed: someone with no phone set up is already emailed there, and the
+     lead with no typed address would otherwise get the same thing twice. A typed role mailbox still is. */
+  const already = new Set(emailedTo);
+  const to = [...new Set((Array.isArray(email) ? email : [email]).map((e) => String(e || '').trim().toLowerCase()).filter(Boolean))]
+    .filter((e) => !already.has(e));
+  if (to.length) {
     if (deps.dryRun) {
-      out.wouldEmail = (out.wouldEmail || 0) + 1;
+      out.wouldEmail = (out.wouldEmail || 0) + to.length;
     } else {
       const words = Core.message('care', { what });
       const link = deps.hub + words.url;
-      const r = await deps.email({ to: [email], subject: words.title,
+      const r = await deps.email({ to, subject: words.title,
         html: '<p style="font-size:16px">' + esc(words.title) + '.</p><p><a href="' + esc(link) + '">Open it to read it</a></p>' },
         { kind: 'notify-care-address' });
-      if (r && r.ok) out.emailed = (out.emailed || 0) + 1;
+      if (r && r.ok) out.emailed = (out.emailed || 0) + to.length;
     }
   }
   return out;
+}
+/* The lead's and deputy's mail for the building concerns go to (leadSite): their typed role address
+   where one is set, else their own (sg-mail.js). [] with nobody named. */
+async function leadAddresses(db) {
+  const site = await leadSite(db);
+  return site ? sgAddresses(db, site) : [];
 }
 
 export async function onWorry(deps, id, w) {
@@ -560,9 +579,12 @@ export async function onWorry(deps, id, w) {
   const about = w.aboutMemberId ? Object.values(await uidsForMembers(db, [w.aboutMemberId])) : [];
   const not = [w.by].concat(about);
   const what = w.kind === 'care' ? 'care' : 'concern';
-  if (w.kind === 'safeguarding') return careSend(deps, { what, uids: await leadUids(db), email: '', not });
+  /* A safeguarding concern, and care or pastoral with nobody named for it, reach the lead and deputy:
+     on their phones, and by email too, so a safeguarding@ mailbox sees it has come in (Martin,
+     1 Dec 2026; it was the phones only). */
+  if (w.kind === 'safeguarding') return careSend(deps, { what, uids: await leadUids(db), email: await leadAddresses(db), not });
   const n = await named(db, w.kind);
-  if (!n.uids.length && !n.email) return careSend(deps, { what, uids: await leadUids(db), email: '', not });
+  if (!n.uids.length && !n.email) return careSend(deps, { what, uids: await leadUids(db), email: await leadAddresses(db), not });
   return careSend(deps, { what, uids: n.uids, email: n.email, not });
 }
 
@@ -700,10 +722,8 @@ export async function runChecksReminders(deps, runAt = new Date()) {
   let leads = 0;
   for (const site of Object.keys(bySite)) {
     if (!site) continue;
-    const bs = await db.collection('bookingSettings').doc(site).get();
-    const lead = bs.exists ? bs.data().safeguardingLead : '';
-    const rec = lead ? await db.collection('addressBook').doc(lead).get() : null;
-    const to = rec && rec.exists ? String(rec.data().email || '') : '';
+    /* The lead's typed role address where one is set, else theirs (sg-mail.js, Martin, 1 Dec 2026). */
+    const to = await sgLeadAddress(db, site);
     if (!to) continue;
     const rows = bySite[site].map((x) => '<li>' + esc(x.name || x.memberId) + ': '
       + (x.what === 'dbs' ? 'DBS check' : 'safeguarding training')
