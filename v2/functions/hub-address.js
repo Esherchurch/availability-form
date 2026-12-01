@@ -34,8 +34,10 @@ export const EGBC_HUB = 'https://egbc.churchhq.co.uk/';
    at either end. A slug is a web address's first part, so nothing else. */
 const SLUG = /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){2,39}$/;
 /* Names Church HQ keeps for itself. */
+/* 'my' is Church HQ's front door, my.churchhq.co.uk, where a person signs
+   in and is sent on to their own church (tools/cloudflare/worker.js). */
 export const RESERVED = ['www', 'app', 'api', 'admin', 'mail', 'email', 'smtp', 'hq', 'churchhq', 'help', 'support', 'status',
-  'staff', 'login', 'signin', 'auth', 'billing', 'docs', 'blog', 'static', 'cdn', 'assets', 'test', 'demo'];
+  'staff', 'login', 'signin', 'auth', 'billing', 'docs', 'blog', 'static', 'cdn', 'assets', 'test', 'demo', 'my'];
 
 /* '' when the slug will do; otherwise what is wrong, in words. */
 export function slugProblem(slug) {

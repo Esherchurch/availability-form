@@ -45,16 +45,21 @@ export function slugOf(hostname, env) {
   return /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){2,39}$/.test(s) ? s : '';
 }
 
-/* CHURCH HQ'S OWN FRONT DOOR: churchhq.co.uk itself, and www. It belongs
-   to no church - it signs a person in and hands them over to their own
-   church's address (start.html, functions/hq-handoff.js). It is served
-   from the same v2, so sign-in, pages and assets work as they do
-   anywhere else; only "/" differs, opening the front door rather than a
-   hub that would not know whose it was. */
+/* CHURCH HQ'S OWN FRONT DOOR: my.churchhq.co.uk. It belongs to no church
+   - it signs a person in and hands them over to their own church's address
+   (start.html, functions/hq-handoff.js). It is served from the same v2, so
+   sign-in, pages and assets work as they do anywhere else; only "/" differs,
+   opening the front door rather than a hub that would not know whose it was.
+
+   Not churchhq.co.uk itself: that is Church HQ's own page, served from
+   GitHub Pages, and it stays there. Not "app" either - that is what
+   everybody calls the phone app (Martin, 1 Dec 2026). "my" is in the
+   RESERVED list in functions/hub-address.js, so no church can take it. */
+export const FRONT_DOOR = 'my';
 export function isFrontDoor(hostname, env) {
   if (env && env.SLUG) return false;
   const h = String(hostname || '').toLowerCase();
-  return h === DOMAIN || h === 'www.' + DOMAIN;
+  return h === FRONT_DOOR + '.' + DOMAIN;
 }
 
 async function siteFor(slug, env) {
