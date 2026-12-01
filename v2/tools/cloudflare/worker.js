@@ -45,6 +45,18 @@ export function slugOf(hostname, env) {
   return /^[a-z0-9](?:[a-z0-9]|-(?=[a-z0-9])){2,39}$/.test(s) ? s : '';
 }
 
+/* CHURCH HQ'S OWN FRONT DOOR: churchhq.co.uk itself, and www. It belongs
+   to no church - it signs a person in and hands them over to their own
+   church's address (start.html, functions/hq-handoff.js). It is served
+   from the same v2, so sign-in, pages and assets work as they do
+   anywhere else; only "/" differs, opening the front door rather than a
+   hub that would not know whose it was. */
+export function isFrontDoor(hostname, env) {
+  if (env && env.SLUG) return false;
+  const h = String(hostname || '').toLowerCase();
+  return h === DOMAIN || h === 'www.' + DOMAIN;
+}
+
 async function siteFor(slug, env) {
   if (SITES[slug]) return SITES[slug];
   if (env && env.SLUGS && typeof env.SLUGS.get === 'function') {
@@ -69,8 +81,9 @@ const plain = (status, words) => new Response(words, { status, headers: { 'conte
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const slug = slugOf(url.hostname, env);
-    const site = slug ? await siteFor(slug, env) : null;
+    const front = isFrontDoor(url.hostname, env);
+    const slug = front ? '' : slugOf(url.hostname, env);
+    const site = front ? { church: '' } : (slug ? await siteFor(slug, env) : null);
     if (!site) return plain(404, 'There is no church at this address.');
 
     const up = (env && env.UPSTREAM) || UPSTREAM;
@@ -104,7 +117,7 @@ export default {
        it stays at /index.html for its links. A redirect, not the hub's
        file served at "/", so the address bar says hub.html and the hub's
        own links work exactly as they do on github.io. */
-    if (url.pathname === '/') return new Response(null, { status: 302, headers: { location: url.origin + '/hub.html' + url.search, 'cache-control': 'no-store' } });
+    if (url.pathname === '/') return new Response(null, { status: 302, headers: { location: url.origin + (front ? '/start.html' : '/hub.html') + url.search, 'cache-control': 'no-store' } });
     const p = v2Path(url.pathname);
     if (p === null) return plain(400, 'That is not a page of the hub.');
 

@@ -194,8 +194,28 @@ function destination(){
   return back&&!back.startsWith('login')?back:HUB;
 }
 
-/* ---- Email link completion ---- */
-if(auth.isSignInWithEmailLink(window.location.href)){
+/* ---- Arriving from Church HQ's front door ---- */
+/* The person signed in at churchhq.co.uk. A sign-in does not travel
+   between addresses, so they arrive with a one-time code after the # and
+   it is exchanged for their own sign-in here (functions/hq-handoff.js).
+   The code leaves the address bar first, used or not, so a back button, a
+   bookmark or a pasted link carries nothing. */
+const HANDOFF=/^#hq=([0-9a-f]{64})$/.exec(location.hash||'');
+
+if(HANDOFF){
+  const code=HANDOFF[1];
+  history.replaceState(null,'',location.pathname+location.search);
+  show('loadingView');
+  fetch(EGBCAuth.functionUrl('hqHandoffRedeem'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({data:{code:code}})})
+    .then(r=>r.json())
+    .then(r=>{
+      const token=r&&r.result&&r.result.token;
+      if(!token)throw new Error('spent');
+      return auth.signInWithCustomToken(token);
+    })
+    .then(()=>{location.href=destination();})
+    .catch(()=>{show('signinView');msg('That link has been used already, or it ran out. Please sign in.',false);});
+}else if(auth.isSignInWithEmailLink(window.location.href)){
   show('loadingView');
   let email=window.localStorage.getItem(EMAIL_KEY);
   if(!email)email=window.prompt('Please confirm your email address to finish signing in:');

@@ -932,6 +932,10 @@ export { hqMembershipClaims, hqMyChurches } from './hq-directory.js';
 export { teamReplyTo } from './team-reply.js';
 /* The hub's address, made from the church's short name (hub-address.js). */
 export { hubAddress, hqSlugCheck } from './hub-address.js';
+
+/* Church HQ's front door: sign in at churchhq.co.uk and arrive signed in
+   at your own church's address (hq-handoff.js). */
+export { hqHandoffStart, hqHandoffRedeem } from './hq-handoff.js';
 import { makeCoverTriggers } from './core-teams.js';
 import { makeAccountsTriggers } from './accounts-copy.js';
 import { makeUnder18Triggers } from './under18-teams.js';
