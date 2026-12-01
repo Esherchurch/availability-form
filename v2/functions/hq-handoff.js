@@ -57,16 +57,22 @@ export const hqHandoffStart = onCall({ region: REGION }, async (req) => {
   const claimed = (claimedChurches(req.auth) || []).filter(validChurchId);
   const asked = String((req.data && req.data.churchId) || '');
 
+  /* NO CLAIM AT ALL IS EGBC, whatever the page asked for. Every EGBC
+     account is like this, and egbc-auth.js puts a churchId on the call by
+     itself, so a church named by a page with no claim behind it is not a
+     refusal - it is simply not a church this person is in, and EGBC is
+     where they belong. A claim, and the church asked for must be in it. */
   let churchId = '';
-  if (asked) {
-    if (!claimed.includes(asked)) throw new HttpsError('permission-denied', 'You are not in that church.');
-    churchId = asked;
-  } else if (claimed.length === 1) {
-    churchId = claimed[0];
-  } else if (claimed.length > 1) {
-    throw new HttpsError('failed-precondition', 'Say which church.');
+  if (claimed.length) {
+    if (asked) {
+      if (!claimed.includes(asked)) throw new HttpsError('permission-denied', 'You are not in that church.');
+      churchId = asked;
+    } else if (claimed.length === 1) {
+      churchId = claimed[0];
+    } else {
+      throw new HttpsError('failed-precondition', 'Say which church.');
+    }
   }
-  /* No claim: EGBC's own top-level data, as everywhere else. */
 
   const db = getFirestore();
   const url = churchId ? (await churchCard(db, churchId)).url : EGBC_HUB;
