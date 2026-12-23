@@ -690,6 +690,7 @@ body {
 
 <script type="module">
 import { db, ready } from './egbc-db.js';
+import { findSong, songSlug } from './egbc-song.js';
 import { collection, getDocs, doc, getDoc, addDoc, updateDoc, query, where, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 /* One signed-in connection. The offline-first cache this page used to set up
@@ -744,13 +745,14 @@ function getTodayNotes() {
   return todayNotesPromise;
 }
 
-const songSlug = title => title.toLowerCase().replace(/\s+/g, "-");
-
 function getSongDoc(title) {
+  /* Cached per title, and found by title rather than by id alone, so a record
+     filed under an id that does not match its title is still found
+     (egbc-song.js says why). */
   const slug = songSlug(title);
   if (!songDocCache.has(slug)) {
-    songDocCache.set(slug, getDoc(doc(db, "songs", slug))
-      .then(d => d.exists() ? d.data() : {})
+    songDocCache.set(slug, findSong(db, title)
+      .then(d => d || {})
       .catch(() => ({})));
   }
   return songDocCache.get(slug);

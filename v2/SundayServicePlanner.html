@@ -89,6 +89,7 @@
 </style>
 <script type="module">
 import { db, ready, allowed } from './egbc-db.js';
+import { findSong } from './egbc-song.js';
 import { collection, getDocs, addDoc, query, where, doc, getDoc, updateDoc, setDoc, orderBy, limit } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
 
 /* One signed-in connection. Nothing below runs until the session is
@@ -219,15 +220,20 @@ window.addSong = () => {
 async function showKeyInfo(id, title) {
     if (!title || title.trim() === "") return;
     const container = document.getElementById(`keyinfo-${id}`);
-    const docId = title.toLowerCase().replace(/\s+/g, "-");
-    const snap = await getDoc(doc(db, "songs", docId));
-    if (!snap.exists()) return;
-    const data = snap.data();
+    const data = await findSong(db, title);
+    if (!data) return;
     const files = data.files || [];
-    const chordKeys = files.filter(f => f.type === "Chord Sheet" && f.key).map(f => f.key);
-    const uniqueKeys = [...new Set(chordKeys)];
-    let available = uniqueKeys.sort().join(", ") || "None";
-    const missing = ALL_KEYS.filter(k => !uniqueKeys.includes(k)).join(", ");
+    /* "Available" means the keys we hold music in - any sheet, not chord
+       sheets alone. Counting chord sheets only told the team a key was
+       missing while the file list below was offering the lead sheet for it
+       (14 songs in the library have lead sheets and nothing else). Spacing
+       and capitals in a key are ignored, so "e" and "E " both count as E. */
+    const sheetKeys = files.filter(f => f.key && f.key.trim()).map(f => f.key.trim());
+    const held = new Set(sheetKeys.map(k => k.toUpperCase()));
+    const uniqueKeys = ALL_KEYS.filter(k => held.has(k.toUpperCase()));
+    const spare = [...new Set(sheetKeys)].filter(k => !ALL_KEYS.some(a => a.toUpperCase() === k.toUpperCase()));
+    let available = uniqueKeys.concat(spare).join(", ") || "None";
+    const missing = ALL_KEYS.filter(k => !held.has(k.toUpperCase())).join(", ");
     container.innerHTML = `
         <div class="text-[10px] mt-2 bg-[#f0f6f6] p-3 rounded-lg flex flex-col gap-1">
             <div><span class="text-[#3d6263] font-medium uppercase tracking-wider">Available:</span> <span class="text-[#3d6263]">${available}</span></div>
@@ -347,10 +353,8 @@ window.keyChanged = async (id) => {
     const keys = Array.from(block.querySelectorAll('.song-key')).map(s => s.value).filter(v => v !== "");
     const container = document.getElementById(`files-${id}`);
     if (!title) { container.innerHTML = ""; return; }
-    const docId = title.toLowerCase().replace(/\s+/g, "-");
-    const snap = await getDoc(doc(db, "songs", docId));
-    if (!snap.exists()) { container.innerHTML = ""; return; }
-    const data = snap.data();
+    const data = await findSong(db, title);
+    if (!data) { container.innerHTML = ""; return; }
     const youtube = data.youtube || "";
     const ccli = data.ccli || "";
     const songSelectLink = ccli ? `https://songselect.ccli.com/Songs/${ccli}` : `https://songselect.ccli.com/search/results?search=${encodeURIComponent(title)}`;
@@ -732,10 +736,8 @@ async function saveSongSummaryToFirestore(date) {
             const keys = Array.from(b.querySelectorAll('.song-key')).map(s => s.value).filter(v => v !== "");
             const notes = b.querySelector('.song-note').value;
             if (!title) continue;
-            const docId = title.toLowerCase().replace(/\s+/g, "-");
-            const snap = await getDoc(doc(db, "songs", docId));
-            let ccli = "";
-            if (snap.exists()) ccli = snap.data().ccli || "";
+            const song = await findSong(db, title);
+            let ccli = song ? (song.ccli || "") : "";
             items.push({ type: "song", idx: songIdx, title, keys, notes, ccli });
             songIdx++;
         } else {
@@ -829,12 +831,11 @@ window.emailSchedule = async () => {
             const keys = Array.from(b.querySelectorAll('.song-key')).map(s => s.value).filter(v => v !== "");
             const notes = b.querySelector('.song-note').value;
             if (!title) continue;
-            const docId = title.toLowerCase().replace(/\s+/g, "-");
-            const snap = await getDoc(doc(db, "songs", docId));
+            const song = await findSong(db, title);
             let resourcesHtml = "";
             let linksHtml = "";
-            if (snap.exists()) {
-                const data = snap.data();
+            if (song) {
+                const data = song;
                 if (data.youtube) linksHtml += `<a href="${data.youtube}" target="_blank" rel="noreferrer noopener" style="color: #3d6263; text-decoration: none; font-weight:600; font-size:13px; padding: 0 5px;"><font color="#3d6263">YouTube</font></a>`;
                 const sSelect = data.ccli ? `https://songselect.ccli.com/Songs/${data.ccli}` : `https://songselect.ccli.com/search/results?search=${encodeURIComponent(title)}`;
                 if (linksHtml) linksHtml += `<span style="color: #cbd5e1; font-size:13px;">&nbsp;|&nbsp;</span>`;
