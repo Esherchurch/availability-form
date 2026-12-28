@@ -8,6 +8,12 @@
 <!-- Opened from the app (?app=1): the app's header and tab bar, not the website's (egbc-appmode.js). -->
 <script src="egbc-appmode.js?v=202611031900"></script>
 <script src="egbc-church.js?v=202611031810"></script>
+<!-- The shared bar: the logo, the page's name, the way back to the hub and
+     who is signed in. It was missing here, so on a phone there was no way
+     out of this page at all (Martin, 28 Dec 2026). Nothing else on the page
+     is touched; egbc-appmode.js above still leaves it out inside the app,
+     which has its own header and tab bar. -->
+<script src="egbc-shell.js?v=202612271100" data-title="Performance Notes"></script>
 <script src="egbc-plan-store.js?v=202610252100"></script>
 <script src="egbc-guard.js?v=202611030600" data-job="worship" data-role="member"></script>
 <meta charset="UTF-8">
