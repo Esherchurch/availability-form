@@ -454,7 +454,13 @@
          "as confusing as the church suite one"; the modes group them now,
          so each row holds two or three. isMaster honours "View as", so a
          preview still shows only that person's spaces. */
-      if (mine || me.isMaster) out.push(k);
+      /* AND ONLY IN ADMIN MODE (Martin, Dec 2026: "I will usually see my own
+         teams until I switch to admin mode"). Normally a master admin gets
+         their own spaces here, exactly like the website; Me carries the
+         switch. The fallback is "everything", for an older cached
+         egbc-auth.js that has no admin mode. */
+      var everything = me.isMaster && (!A || !A.adminMode || A.adminMode());
+      if (mine || everything) out.push(k);
     });
     return out;
   }

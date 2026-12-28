@@ -1,0 +1,9 @@
+{
+  "comment": "EMERGENCY FALLBACK ONLY. Points at the open rules (firestore.fallback.rules, storage.fallback.rules) so there is a one-command way back if the locked rules refuse something they should not on the day. Deploying with this config REOPENS THE DATABASE TO ANYONE - read firestore.fallback.rules before using it, and go back to the locked rules the same day. No functions and no indexes here on purpose: this config can only touch rules.",
+  "firestore": {
+    "rules": "firestore.fallback.rules"
+  },
+  "storage": {
+    "rules": "storage.fallback.rules"
+  }
+}

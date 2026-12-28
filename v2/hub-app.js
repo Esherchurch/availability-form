@@ -73,7 +73,7 @@ function availableTeams() {
   /* Every team and group this person is in (every one, for a master
      admin), from the one list (Teams & groups), in the church's order. */
   return EGBCAuth.homeChoices ? EGBCAuth.homeChoices()
-    : (EGBCAuth.isMaster() ? Object.keys(EGBCAuth.TEAMS).filter(t => !EGBCAuth.TEAMS[t].parent) : EGBCAuth.tabTeams());
+    : (seeingEverything() ? Object.keys(EGBCAuth.TEAMS).filter(t => !EGBCAuth.TEAMS[t].parent) : EGBCAuth.tabTeams());
 }
 /* "EVERYONE" (Martin, 15 Oct 2026): what a member on no team sees - first in
    the Home choices, for everybody. */
@@ -978,8 +978,17 @@ function renderNoticesCard() {
 
 /* ---- NEWS --------------------------------------------------------- */
 
+/* A MASTER ADMIN SEES THE WHOLE CHURCH ONLY IN ADMIN MODE (Martin, Dec
+   2026). Normally they get their own teams' tabs and news, like anyone
+   else. Their powers are not touched - this is only what is shown. The
+   check allows for an older cached egbc-auth.js, which had no admin mode
+   and showed a master everything. */
+function seeingEverything() {
+  return EGBCAuth.isMaster() && (!EGBCAuth.adminMode || EGBCAuth.adminMode());
+}
+
 function myTeams() {
-  return EGBCAuth.isMaster() ? Object.keys(EGBCAuth.TEAMS) : EGBCAuth.effectiveTeams();
+  return seeingEverything() ? Object.keys(EGBCAuth.TEAMS) : EGBCAuth.effectiveTeams();
 }
 
 /* A notice with no teams goes to everyone. Otherwise it appears only for
@@ -1003,7 +1012,7 @@ function todayIso() {
 function isNewsExpired(n) { return !!n && !EGBCNotices.isCurrent(n, todayIso()); }
 
 function forMe(n) {
-  return EGBCNotices.isForTeams(n, myTeams(), EGBCAuth.isMaster());
+  return EGBCNotices.isForTeams(n, myTeams(), seeingEverything());
 }
 
 /* Video meetings. Rota events can carry a Daily.co room (events.videoRoom,

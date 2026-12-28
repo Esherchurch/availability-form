@@ -1457,6 +1457,13 @@
      Held in sessionStorage, so it dies with the tab. */
 
   var VIEW_KEY = 'egbc_view_as';
+  /* ADMIN MODE (Martin, Dec 2026: "I will usually see my own teams until I
+     switch to admin mode"). A master admin is shown their own teams, like
+     anybody else, until they turn this on - then they see every team's tabs
+     and news. It is what they SEE, not what they may do: their admin powers
+     are unchanged either way, so nothing they are part-way through breaks.
+     Per tab, like "view as", so it is never left on by accident tomorrow. */
+  var ADMIN_KEY = 'egbc_admin_mode';
 
   /* ---- Who owns a rota slot -----------------------------------------
      The rota is one list of roles shared by every department, so several
@@ -1686,6 +1693,20 @@
     } catch (e) { return null; }
   }
 
+  /** Is this master admin looking at the whole site? @returns {boolean} */
+  function adminMode() {
+    if (!reallyMaster()) return false;
+    try { return sessionStorage.getItem(ADMIN_KEY) === '1'; } catch (e) { return false; }
+  }
+
+  /** Turn admin mode on or off. The caller reloads. @param {boolean} on */
+  function setAdminMode(on) {
+    try {
+      if (on) sessionStorage.setItem(ADMIN_KEY, '1');
+      else sessionStorage.removeItem(ADMIN_KEY);
+    } catch (e) {}
+  }
+
   /* Sits at the bottom of every page rather than the top, where it would
      fight the navigation bar. Fixed, so it is on screen whatever the page
      does - including the "no access" screen, which is one of the things a
@@ -1726,6 +1747,9 @@
     }
 
     var v = viewAs();
+    /* Admin mode and "view as" are never both on screen: while looking at
+       the site as somebody else, that is the thing being said. */
+    var am = !v && adminMode();
     /* ONE LINE ON A PHONE (Martin, 11 Oct 2026: the strip "takes two full
        lines at the bottom of a phone screen"). Same controls, same ids,
        same behaviour - shorter words, no wrapping, and it scrolls
@@ -1742,7 +1766,9 @@
          select has its own size: this sits on somebody else's page. */
       'font-family:Inter,system-ui,sans-serif;line-height:1.3;box-sizing:border-box;' +
       'font-size:13px;font-weight:500;box-shadow:0 -1px 2px rgba(16,24,40,.05);' +
-      (v ? 'background:#b07d2e;color:#fff' : 'background:#fff;color:#374151;border-top:1px solid #e5e7eb');
+      (v ? 'background:#b07d2e;color:#fff'
+        : am ? 'background:#3d6263;color:#fff'
+        : 'background:#fff;color:#374151;border-top:1px solid #e5e7eb');
 
     /* THE ONE LIST (Martin, 15 Oct 2026): every team and group the church
        has (the teams collection, Teams & groups), in its order, archived ones
@@ -1757,11 +1783,12 @@
     bar.innerHTML =
       '<span style="font-weight:600;white-space:nowrap;margin:0;padding:0' + (narrow ? ';flex:none' : '') + '">' +
         (narrow
-          ? (v ? 'Seeing as' : 'View as')
+          ? (v ? 'Seeing as' : am ? 'Admin mode' : 'View as')
           : (v ? (v.team === EVERYONE ? 'Seeing the site as a church member on no team'
                  : 'Seeing the site as a ' + (TEAMS[v.team] ? TEAMS[v.team].label : v.team) +
                  ' ' + (v.admin ? 'admin' : 'member'))
-               : 'View the site as')) +
+               : am ? 'Admin mode: the whole site'
+               : 'Your teams. View the site as')) +
       '</span>' +
       '<select id="egbc-va-team" style="font-family:inherit;font-size:13px;font-weight:500;' +
         /* Own colours: in view-as mode the bar's text is white, and a select inherits it - white names on a white list. */
@@ -1794,6 +1821,14 @@
            already greyed out and carries the same words in its title. */
         (v || narrow ? '' : ' <span style="font-weight:400">(choose a team first)</span>') +
       '</label>' +
+      /* Admin mode's switch. Only when not viewing as somebody: then the way
+         back to yourself is the button that matters. */
+      (v ? '' : '<button id="egbc-va-mode" style="font-family:inherit;font-size:13px;font-weight:500;' +
+           'height:32px;border-radius:8px;padding:0 12px;cursor:pointer;white-space:nowrap;' +
+           (am ? 'border:none;background:#fff;color:#3d6263;' : 'border:1px solid #d1dfdf;background:#fff;color:#3d6263;') +
+           (narrow ? 'flex:none' : 'margin-left:auto') + '">' +
+           (am ? (narrow ? 'My teams' : 'Back to my teams') : (narrow ? 'Admin' : 'Admin mode')) +
+           '</button>') +
       (v ? '<button id="egbc-va-off" style="font-family:inherit;font-size:13px;font-weight:500;' +
            'height:32px;border-radius:8px;padding:0 12px;border:none;cursor:pointer;background:#fff;' +
            'color:#b07d2e;white-space:nowrap;' + (narrow ? 'flex:none' : 'margin-left:auto') + '">' +
@@ -1833,6 +1868,8 @@
 
     document.getElementById('egbc-va-team').onchange = apply;
     document.getElementById('egbc-va-admin').onchange = apply;
+    var mode = document.getElementById('egbc-va-mode');
+    if (mode) mode.onclick = function () { setAdminMode(!adminMode()); location.reload(); };
     var off = document.getElementById('egbc-va-off');
     if (off) off.onclick = function () {
       try { sessionStorage.removeItem(VIEW_KEY); } catch (e) {}
@@ -2078,7 +2115,11 @@
        whoever draws the list. */
     viewAsChoices: function () { return teamChoices(Object.keys(TEAMS)); },
     homeChoices: function () {
-      return reallyMaster() && !viewAs() ? teamChoices(Object.keys(TEAMS)) : teamChoices(EGBCAuth.tabTeams());
+      /* The whole church's teams only in admin mode; otherwise this person's
+         own, master admin or not. */
+      return reallyMaster() && adminMode() && !viewAs()
+        ? teamChoices(Object.keys(TEAMS))
+        : teamChoices(EGBCAuth.tabTeams());
     },
 
     tabTeams: function () {
@@ -2671,6 +2712,8 @@
       return mine.length ? teamsVisibleTo(mine) : null;
     },
     viewingAs: viewAs,
+    adminMode: adminMode,
+    setAdminMode: setAdminMode,
 
     /* ---- Running things: which tabs, and why (NEXT-BRIEF §25) --------
 

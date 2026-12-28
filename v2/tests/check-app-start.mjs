@@ -39,7 +39,7 @@ const PEOPLE = {
     teams: ['Worship Team', 'Core Team', 'Kids Church', 'Maintenance', 'Church office'], adminFor: ['Worship Team'], masterAdmin: true },
   one: { email: 'aps.one@example.invalid', member: 'ab_aps_one', name: 'App Start One Synthetic', teams: ['Worship Team'], adminFor: [], masterAdmin: false },
   none: { email: 'aps.none@example.invalid', member: 'ab_aps_none', name: 'App Start None Synthetic', teams: [], adminFor: [], masterAdmin: false },
-  /* A master admin on one team only: every mode all the same. */
+  /* A master admin on one team only: every mode all the same, IN ADMIN MODE. */
   boss: { email: 'aps.boss@example.invalid', member: 'ab_aps_boss', name: 'App Start Boss Synthetic', teams: ['Worship Team'], adminFor: [], masterAdmin: true },
   /* Val: the building checks and the Church office. */
   val: { email: 'aps.val@example.invalid', member: 'ab_aps_val', name: 'Val Start Synthetic', teams: ['Maintenance', 'Church office'], adminFor: [], masterAdmin: false },
@@ -280,11 +280,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
     await shot('app-start--tiles-1440.png');
     await size(375);
 
-    /* A MASTER ADMIN SEES EVERY MODE, whichever teams he is on (Martin had
-       no Kids and youth tile; Kids Church was what he could not find). */
+    /* A MASTER ADMIN SEES EVERY MODE IN ADMIN MODE, whichever teams he is
+       on (Martin had no Kids and youth tile; Kids Church was what he could
+       not find). Until Dec 2026 that was how a master admin always saw the
+       app. Martin then asked for the other way round - "I will usually see
+       my own teams until I switch to admin mode" - so seeing the whole
+       church is what the switch on Me is for, and this sets it where it
+       used to be the default. */
     const B = PEOPLE.boss;
-    console.log('\nA master admin on one team only');
+    console.log('\nA master admin on one team only, in admin mode');
     await signIn(B);
+    await evl('sessionStorage.setItem("egbc_admin_mode","1");1');
     await openApp(B);
     L = await J(LOOK);
     ok('  sees every tile, Kids and youth included', JSON.stringify(L.tiles) === JSON.stringify(['sunday', 'kids', 'building', 'office', 'me']), JSON.stringify(L.tiles));

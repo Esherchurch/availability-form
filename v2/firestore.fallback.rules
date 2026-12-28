@@ -1,0 +1,44 @@
+rules_version = '2';
+
+// ===================================================================
+// EMERGENCY FALLBACK RULES - NOT THE REAL ONES
+// ===================================================================
+// These rules let ANYONE on the internet read and write the whole
+// database, with no sign-in. They are what EGBC runs today, written
+// down so there is a way back on the day the locked rules go on.
+//
+// WHY THIS FILE EXISTS
+// The locked rules (firestore.rules, built to firestore.build.rules)
+// are a big change made in one moment. If something on the day turns
+// out to be refused that should not be - a team locked out mid-term,
+// a church computer blank, a page nobody thought about - the fastest
+// way to a working church is to put the old behaviour back, fix the
+// one thing calmly, and deploy the locked rules again.
+//
+// WHAT IT COSTS
+// While these are live the database is open again: every name,
+// address, telephone number and safeguarding record in it can be read
+// by anyone who knows the project's name. That was true all through
+// 2026, so it is not a new exposure - but it is not a resting place
+// either. Go back to the locked rules the same day.
+//
+// HOW TO USE IT
+//   cd <repo>\v2
+//   npx firebase deploy --only firestore:rules,storage --config firebase.fallback.json --project egbc-worship-planner
+//
+// The ordinary firebase.json never points at this file, so no normal
+// deploy can pick it up by accident. It takes the --config flag,
+// deliberately, every time.
+//
+// HOW TO GO BACK TO THE LOCKED RULES
+//   node tools/rules-build.mjs
+//   npx firebase deploy --only firestore:rules,storage --project egbc-worship-planner
+// ===================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if true;
+    }
+  }
+}

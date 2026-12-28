@@ -1,0 +1,23 @@
+rules_version = '2';
+
+// ===================================================================
+// EMERGENCY FALLBACK RULES FOR STORAGE - NOT THE REAL ONES
+// ===================================================================
+// Open to anyone, which is what EGBC runs today. The whole reasoning,
+// what it costs and the commands are in firestore.fallback.rules; this
+// is its other half, because the two are deployed together.
+//
+//   npx firebase deploy --only firestore:rules,storage --config firebase.fallback.json --project egbc-worship-planner
+//
+// Files in Storage include the rota PDFs, the picture library, sermon
+// audio and the team videos. While this is live, a link to any of them
+// works for anyone who has it, and anyone may upload.
+// ===================================================================
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{allPaths=**} {
+      allow read, write: if true;
+    }
+  }
+}
