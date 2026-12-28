@@ -284,6 +284,23 @@
             flex: 1;
         }
 
+        .pt-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background-color: var(--brand-tint);
+            color: var(--brand);
+            padding: 9px 14px;
+            border-radius: var(--r-md);
+            font-weight: 600;
+            font-size: 13px;
+            text-decoration: none;
+            white-space: nowrap;
+            transition: background 0.2s;
+        }
+        .pt-link:hover { background-color: var(--hairline-strong); }
+        .pt-links { display: flex; flex-wrap: wrap; gap: 8px; }
+
         .ccli-link-btn {
             flex-shrink: 0;
             display: inline-flex;
@@ -445,6 +462,15 @@
             <button type="button" class="youtube-edit-btn" onclick="toggleYoutubeEdit()">Done</button>
         </div>
 
+        <!-- PLAY THROUGHS (Martin, 28 Dec 2026: "can it link to the play
+             through of that song too if it exists as well as the YouTube").
+             Drawn only when the play-through library has one for this song;
+             the row stays hidden otherwise. -->
+        <div id="playthrough-row" style="display:none">
+            <label>Play Through</label>
+            <div id="playthrough-links" class="pt-links"></div>
+        </div>
+
         <!-- CCLI: number input + link button side by side -->
         <label>CCLI Number</label>
         <div class="ccli-row">
@@ -603,10 +629,55 @@ async function openSong(id) {
     updateCcliLink();
     renderFiles();
     renderUsagePanel(data.title);
+    renderPlayThroughs(data.title);
 
     if (!data.artist && data.youtube) {
         smartScanArtist();
     }
+}
+
+/* THE PLAY THROUGHS FOR THIS SONG. The same match the Sunday planner's
+   email makes (getPlayThroughLinks): published only, and the titles match
+   if either contains the other, so "Gratitude" finds "Gratitude (acoustic)".
+   Unlike the planner, no key is asked for here - the library shows every
+   key we have a play-through in. Read once and kept, because opening one
+   song after another would otherwise read the whole library each time. */
+let PLAYTHROUGHS = null;
+async function allPlayThroughs() {
+    if (!PLAYTHROUGHS) {
+        try {
+            const snap = await db.collection("kb_playthrough").get();
+            PLAYTHROUGHS = snap.docs.map(d => d.data()).filter(p => p && p.published);
+        } catch (e) { PLAYTHROUGHS = []; }
+    }
+    return PLAYTHROUGHS;
+}
+
+async function renderPlayThroughs(title) {
+    const row = document.getElementById("playthrough-row");
+    const box = document.getElementById("playthrough-links");
+    row.style.display = "none";
+    box.innerHTML = "";
+    const want = String(title || "").toLowerCase().trim();
+    if (!want) return;
+    const all = await allPlayThroughs();
+    /* The song may have been changed while the read was in flight. */
+    if (String(document.getElementById("display-title").innerText || "").toLowerCase().trim() !== want) return;
+    const mine = all.filter(p => {
+        const its = String(p.songTitle || p.title || "").toLowerCase().trim();
+        return its && (its === want || its.includes(want) || want.includes(its));
+    }).sort((a, b) => String(a.ourKey || "").localeCompare(String(b.ourKey || "")));
+    if (!mine.length) return;
+    box.innerHTML = mine.map(p => {
+        const key = p.ourKey || "";
+        const inst = p.instrument ? " (" + p.instrument + ")" : "";
+        const href = "EGBC-PlayThrough.html?song=" + encodeURIComponent(title)
+            + (key ? "&key=" + encodeURIComponent(key) : "");
+        const label = key ? "How we play " + key + inst : "Play Through" + inst;
+        return '<a class="pt-link" href="' + href + '" target="_blank" rel="noreferrer noopener">\u25B6 '
+            + label.replace(/&/g, "&amp;").replace(/</g, "&lt;") + '</a>';
+    }).join("");
+    row.style.display = "";
 }
 
 // Update the YouTube open button href and enabled state
