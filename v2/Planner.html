@@ -8,7 +8,7 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
-<script src="egbc-auth.js?v=202612271100"></script>
+<script src="egbc-auth.js?v=202612291430"></script>
 <script src="egbc-manifest.js?v=202611011200"></script>
 <script src="egbc-video.js?v=202610311600"></script>
 <script src="egbc-church.js?v=202611031810"></script>
@@ -48,6 +48,19 @@
            teams doing the AV, worship and choir jobs, in that order. Asked
            each time, since they follow the teams and jobs once those load. */
         const OPTIONAL_ROLES = () => EGBCAuth.roleChoices ? EGBCAuth.roleChoices(['av', 'worship', 'choir']) : [];
+        /* A place that holds the whole group rather than one person. */
+        const isGroupPlace = (r) => !!(EGBCAuth.isGroupPlace && EGBCAuth.isGroupPlace(r));
+        /* Every place name the rota already uses. Whatever is on a service can
+           always be put back after it is removed, even a name typed in years
+           ago that no team's list carries ("Backing Singers", "2nd Keyboard").
+           Removing something must never be one-way. */
+        const PLACES_IN_USE = () => {
+            const out = [];
+            (cachedEvents || []).forEach(e => (e.roles || []).forEach(r => {
+                if (r && out.indexOf(r) === -1) out.push(r);
+            }));
+            return out.sort();
+        };
         const MANDATORY_SUNDAY_ROLES = ["Worship Leader", "Keyboard", "Guitar", "Drums", "Bass", "Sound", "Words", "Cameras"];
         const EVENT_TYPES = ['Sunday Morning Worship', 'Sunday Team Practice', 'Evening Carol Service', 'Midnight Service', 'Special Service', 'Worship and AV Team Meeting', 'All Team Practice', 'Core Team Meeting', 'Worship Team Meeting', 'AV Team Meeting', 'Song Writing Workshop', 'LOUD Worship'];
         const AV_ROLES = () => EGBCAuth.roleChoices ? EGBCAuth.roleChoices(['av']) : [];
@@ -584,10 +597,49 @@ ${body}
             }
         };
 
+        /* A group place (the choir, the backing singers) holds everyone, so a
+           second person joins the first rather than pushing them out. Every
+           other place holds one person and still replaces. */
         window.assignPerson = async (eventId, role, personId, personName) => {
             const updates = {};
-            updates[`assignments.${role}`] = { id: personId, name: personName };
+            if (isGroupPlace(role)) {
+                const ev = cachedEvents.find(e => e.id === eventId);
+                const raw = ev?.assignments?.[role];
+                const current = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+                if (current.some(p => p.id === personId)) return true;
+                updates[`assignments.${role}`] = current.concat([{ id: personId, name: personName }]);
+            } else {
+                updates[`assignments.${role}`] = { id: personId, name: personName };
+            }
             return saveSlot(eventId, updates);
+        };
+
+        /* Fill a group place with everyone on its team who said yes that week.
+           Nobody is pushed out: people already in the place stay. */
+        window.fillGroupPlace = async (eventId, role) => {
+            const ev = cachedEvents.find(e => e.id === eventId);
+            if (!ev) return;
+            const team = roleTeam(role);
+            const raw = ev.assignments?.[role];
+            const current = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+            const have = new Set(current.map(p => p.id));
+            const joining = addressBook.filter(m =>
+                !m.archived &&
+                (m.markers || []).includes(team) &&
+                availability[ev.id]?.[m.id] === 'avail' &&
+                !have.has(m.id)
+            ).map(m => ({ id: m.id, name: m.name }));
+            if (!joining.length) {
+                const anyone = addressBook.some(m => !m.archived && (m.markers || []).includes(team));
+                alert(!anyone
+                    ? `Nobody is on ${team} in the address book yet.`
+                    : `Nobody on ${team} has said they are available for ${ev.date} yet.`
+                      + (current.length ? ' Everyone who has is already in.' : ''));
+                return;
+            }
+            const updates = {};
+            updates[`assignments.${role}`] = current.concat(joining);
+            if (await saveSlot(eventId, updates)) await clearSignoff(eventId, team);
         };
 
         window.unassignPerson = async (eventId, role) => {
@@ -674,9 +726,13 @@ ${body}
             const personName = e.dataTransfer.getData("personName");
             const sourceEventId = e.dataTransfer.getData("sourceEventId");
             const sourceRole = e.dataTransfer.getData("sourceRole");
-            /* A move is two saves: when the first is refused, the second is not tried. */
+            /* A move is two saves: when the first is refused, the second is not tried.
+               Out of a group place, only that person leaves - taking one singer
+               out of the choir must not empty the choir. */
             if(sourceEventId === eventId && sourceRole) {
-                if (!(await unassignPerson(sourceEventId, sourceRole))) return;
+                if (isGroupPlace(sourceRole)) {
+                    await unassignOnePerson(sourceEventId, sourceRole, personId);
+                } else if (!(await unassignPerson(sourceEventId, sourceRole))) return;
             }
             await assignPerson(eventId, role, personId, personName);
         };
@@ -933,6 +989,27 @@ ${body}
                 const liveRoles = new Set(ev.roles || []);
 
                 const tryAssign = (roleName, instrumentName, isPrimaryOnly) => {
+                    /* A group place is not a rotation: everyone on that team
+                       who said yes sings, so AutoFill puts them all in rather
+                       than choosing one and calling the place full. The
+                       monthly caps do not apply - standing in the choir is
+                       not a turn on the rota. */
+                    if (isGroupPlace(roleName)) {
+                        if (!canEditRole(roleName, ev)) return false;
+                        const team = roleTeam(roleName);
+                        const raw = assignments[roleName];
+                        const current = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+                        const have = new Set(current.map(p => p.id));
+                        const joining = members.filter(m =>
+                            (m.markers || []).includes(team) &&
+                            !have.has(m.id) && !alreadyAssignedToday.has(m.id)
+                        ).map(m => ({ id: m.id, name: m.name }));
+                        if (!joining.length) return false;
+                        assignments[roleName] = current.concat(joining);
+                        joining.forEach(p => alreadyAssignedToday.add(p.id));
+                        liveRoles.add(roleName);
+                        return true;
+                    }
                     if (assignments[roleName]) return false;
                     /* Never fill a slot belonging to a department you do not
                        run. Karen pressing AutoFill must not touch worship. */
@@ -1788,10 +1865,16 @@ ${body}
                 } else {
                     html += '<div class="text-[13px] text-[#9ca3af]">Unassigned</div>';
                 }
+                /* A group place takes everyone who said yes, in one press.
+                   With twenty in the choir, dragging them one at a time is
+                   not a rota anybody would keep up to date. */
+                if (isGroupPlace(r) && canEditRole(r, ev)) {
+                    html += '<button onclick="event.stopPropagation();fillGroupPlace(\'' + ev.id + '\', \'' + r + '\')" class="mt-2 w-full text-[11px] font-medium text-[#3d6263] bg-white border border-dashed border-[#d1dfdf] rounded-[8px] py-1 hover:bg-[#f0f6f6]">+ Everyone available</button>';
+                }
                 html += '</div>';
             });
             html += '<select onchange="addRole(\'' + ev.id + '\', this.value); this.value=\'\';" class="bg-white border-2 border-dashed border-[#d1dfdf] text-[#3d6263] text-[11px] font-medium px-6 py-3 rounded-2xl uppercase hover:bg-[#f0f6f6] self-center"><option value="">+ Role</option>';
-            [...new Set([...OPTIONAL_ROLES(), ...KIDS_ROLES()])]
+            [...new Set([...OPTIONAL_ROLES(), ...KIDS_ROLES(), ...PLACES_IN_USE()])]
                 .filter(opt => canEditRole(opt, ev))
                 .filter(opt => !(ev.roles || []).includes(opt))
                 .forEach(opt => { html += '<option value="' + opt + '">' + opt + '</option>'; });

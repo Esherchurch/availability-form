@@ -106,7 +106,8 @@ export function householdIds(addressBook, memberId) {
    A sub-team's places count as its parent's (Choir is part of Worship). */
 const BUILT_IN_ROLES = {
   'Worship Team': ['Worship Leader', 'Keyboard', 'Guitar', 'Drums', 'Bass', 'Violin', 'Congas', '2nd Guitar', '2nd Keys',
-    'Electric Guitar', 'Oboe', 'Trumpet', 'Cahon', 'Singer 1', 'Singer 2', 'Singer 3', 'Other', 'Other 2', 'Other 3'],
+    'Electric Guitar', 'Oboe', 'Trumpet', 'Cahon', 'Singer 1', 'Singer 2', 'Singer 3', 'Singer 4', 'Singer 5',
+    'Backing Singers', 'Other', 'Other 2', 'Other 3'],
   'AV Team': ['Sound', 'Words', 'Cameras'],
   'Choir': ['Choir'],
   'Kids Church': ['Session Leader', 'Leader (Younger)', 'Leader (Older)', 'Leader (Creche)',

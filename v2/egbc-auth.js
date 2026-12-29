@@ -368,9 +368,12 @@
       places: [['Worship Leader', 'Worship Leader'], ['Keyboard', 'Keyboard'], ['Guitar', 'Guitar'], ['Drums', 'Drums'],
         ['Bass', 'Bass'], ['Violin', 'Violin'], ['Congas', 'Congas'], ['2nd Guitar', 'Guitar'], ['2nd Keys', 'Keyboard'],
         ['Electric Guitar', 'Electric Guitar'], ['Oboe', ''], ['Trumpet', 'Trumpet'], ['Cahon', ''],
-        ['Singer 1', 'Singer'], ['Singer 2', 'Singer'], ['Singer 3', 'Singer'], ['Other', ''], ['Other 2', ''], ['Other 3', '']],
+        ['Singer 1', 'Singer'], ['Singer 2', 'Singer'], ['Singer 3', 'Singer'], ['Singer 4', 'Singer'], ['Singer 5', 'Singer'],
+        ['Backing Singers', 'Singer'], ['Other', ''], ['Other 2', ''], ['Other 3', '']],
       strong: ['Worship Leader', 'Sound', 'Words', 'Cameras'],
-      aliases: { 'Sing': 'Singer' }
+      aliases: { 'Sing': 'Singer' },
+      /* group: places that hold the whole group rather than one person. */
+      group: ['Backing Singers']
     },
     'AV Team': {
       skills: ['Sound', 'Words', 'Cameras'],
@@ -379,7 +382,7 @@
     },
     /* Choir is a part of Worship (parent), so its place counts as Worship's.
        The whole choir sings it, so it needs no skill. */
-    'Choir': { skills: [], places: [['Choir', '']] },
+    'Choir': { skills: [], places: [['Choir', '']], group: ['Choir'] },
     'Kids Church': {
       skills: ['Session Leader', 'Leader (Younger)', 'Leader (Older)', 'Leader (Creche)',
         'Assistant (Younger)', 'Assistant (Older)', 'Assistant (Creche)', 'Helper'],
@@ -1570,6 +1573,19 @@
       (!usuallyOnly && (has(m.secondaryInstruments) || has(m.kidsRolesSecondary)));
   }
 
+  /** A rota place that holds the whole group rather than one person: the
+   * choir, the backing singers. Dropping a second person on it adds them
+   * instead of replacing the first, and the planner offers to fill it with
+   * everyone who said they are available.
+   * @param {string} r the place  @returns {boolean} */
+  function isGroupPlace(r) {
+    if (!r) return false;
+    var team = placeHolder(r);
+    var list = (team && builtIn(team, 'group')) ||
+      (team && TEAMS[team] && TEAMS[team].group) || [];
+    return list.indexOf(r) !== -1 || list.indexOf(roleBase(r)) !== -1;
+  }
+
   /** The rota places to offer for the teams doing some jobs, in job order,
    * no repeats ("+ Role"). @param {string[]} jobs @returns {string[]} */
   function roleChoices(jobs) {
@@ -2680,6 +2696,7 @@
     rolesOf: rolesOf,
     roleTeamOf: roleTeamOf,
     roleChoices: roleChoices,
+    isGroupPlace: isGroupPlace,
     roleTicks: roleTicks,
     roleStarts: roleStarts,
     /* A team's own logo and title for its pages and apps, each falling back
