@@ -1540,22 +1540,65 @@ ${body}
             openSheet('Gather availability',
                 '<label for="ppGaTerm" style="' + SHEET_LBL + '">Which term</label>'
               + '<select id="ppGaTerm" style="' + SHEET_FLD + '">' + terms.map(t => '<option>' + escP(t) + '</option>').join('') + '</select>',
-                'Next', () => { const t = document.getElementById('ppGaTerm').value; setTimeout(() => gatherFor(t), 0); });
+                'Next', () => { const t = document.getElementById('ppGaTerm').value; setTimeout(() => gatherTeamsFor(t), 0); });
         };
-        async function gatherFor(selectedTerm) {
+
+        /* WHICH TEAMS. One term's rota is several departments' rotas, and they
+           are not ready at the same moment: worship can be gathering for the
+           spring while Kids Church has not started. The ask goes to the teams
+           chosen here, not to everyone the term touches. */
+        function gatherTeamsFor(selectedTerm) {
             if (!selectedTerm) return;
+            const termEvents = cachedEvents.filter(e => !e.archived && e.termLabel === selectedTerm);
+            const mine = myRotaTeams();
+            const counts = {};
+            termEvents.forEach(ev => addressBook.forEach(m => {
+                if (!m.email || !inEventTeams(m, ev)) return;
+                (m.markers || []).forEach(t => {
+                    if (!evHasTeam(ev, t)) return;
+                    if (mine && !mine.includes(t)) return;
+                    (counts[t] = counts[t] || new Set()).add(m.email);
+                });
+            }));
+            const teams = Object.keys(counts).sort((a, b) => teamLabel(a).localeCompare(teamLabel(b)));
+            if (!teams.length) { alert("Nobody on that term has an email address in the address book."); return; }
+            const rows = teams.map((t, i) =>
+                '<label style="display:flex;align-items:center;gap:10px;padding:10px 2px;font:500 14px Inter,system-ui,sans-serif;color:#111827;cursor:pointer">'
+              + '<input type="checkbox" class="ppGaTeam" value="' + escP(t) + '" checked style="width:20px;height:20px;accent-color:#3d6263">'
+              + '<span>' + escP(teamLabel(t)) + '</span>'
+              + '<span style="margin-left:auto;color:#6b7280;font-size:13px">' + counts[t].size + ' ' + (counts[t].size === 1 ? 'person' : 'people') + '</span>'
+              + '</label>').join('');
+            openSheet('Who is it going to?',
+                '<p style="margin:0 0 6px;font:400 13px Inter,system-ui,sans-serif;color:#6b7280">'
+              + 'Untick a team that is not ready yet. You can send to it later without affecting the others.</p>' + rows,
+                'Next', () => {
+                    const chosen = [...document.querySelectorAll('.ppGaTeam:checked')].map(c => c.value);
+                    if (!chosen.length) { alert("Pick at least one team."); return; }
+                    setTimeout(() => gatherFor(selectedTerm, chosen), 0);
+                });
+        }
+
+        async function gatherFor(selectedTerm, chosenTeams) {
+            if (!selectedTerm) return;
+            const chosen = chosenTeams && chosenTeams.length ? chosenTeams : null;
 
             const termEvents = cachedEvents.filter(e => !e.archived && e.termLabel === selectedTerm).sort((a, b) => new Date(a.date) - new Date(b.date));
             const emails = new Set();
             termEvents.forEach(ev => {
                 addressBook.forEach(m => {
-                    if (m.email && inEventTeams(m, ev)) emails.add(m.email);
+                    if (!m.email || !inEventTeams(m, ev)) return;
+                    /* Only the teams chosen, and only where that team is on
+                       this date: somebody on worship and Kids Church is asked
+                       once as worship, not twice. */
+                    if (chosen && !(m.markers || []).some(t => chosen.includes(t) && evHasTeam(ev, t))) return;
+                    emails.add(m.email);
                 });
             });
 
             const emailList = [...emails].filter(Boolean);
             if (emailList.length === 0) { alert("No team members found for that term."); return; }
-            if (!confirm(`Send availability request for ${selectedTerm} to ${emailList.length} team members?`)) return;
+            const who = chosen ? chosen.map(teamLabel).join(', ') : 'every team on it';
+            if (!confirm(`Send the ${selectedTerm} availability request to ${emailList.length} ${emailList.length === 1 ? 'person' : 'people'} on ${who}?`)) return;
 
             /* Every service in the term (Your services), each with its kind
                when the church has more than one. */
