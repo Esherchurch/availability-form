@@ -597,6 +597,23 @@ ${body}
             }
         };
 
+        /* Somebody who went through the form and ticked the dates they cannot
+           do has told us about the rest by leaving them alone: those count as
+           a yes. Somebody who never touched the form has told us nothing and
+           stays off the rota, however long the term has been open. The form
+           still records only what they actually pressed - this is how the
+           rota reads it, not something written back into their answers.
+           (Martin, 29 Dec 2026) */
+        function answeredInTerm(memberId, termLabel) {
+            return cachedEvents.some(e => !e.archived && e.termLabel === termLabel
+                && availability[e.id] && availability[e.id][memberId]);
+        }
+        function saysAvailable(ev, memberId) {
+            const a = availability[ev.id] && availability[ev.id][memberId];
+            if (a) return a === 'avail';
+            return answeredInTerm(memberId, ev.termLabel);
+        }
+
         /* A group place (the choir, the backing singers) holds everyone, so a
            second person joins the first rather than pushing them out. Every
            other place holds one person and still replaces. */
@@ -626,7 +643,7 @@ ${body}
             const joining = addressBook.filter(m =>
                 !m.archived &&
                 (m.markers || []).includes(team) &&
-                availability[ev.id]?.[m.id] === 'avail' &&
+                saysAvailable(ev, m.id) &&
                 !have.has(m.id)
             ).map(m => ({ id: m.id, name: m.name }));
             if (!joining.length) {
@@ -982,7 +999,7 @@ ${body}
 
                 const evDate = new Date(ev.date);
                 const members = addressBook.filter(m =>
-                    availability[ev.id]?.[m.id] === 'avail' && inEventTeams(m, ev)
+                    saysAvailable(ev, m.id) && inEventTeams(m, ev)
                 );
                 const alreadyAssignedToday = new Set(Object.values(ev.assignments || {}).flatMap(raw => Array.isArray(raw) ? raw.map(p=>p.id) : [raw.id]));
                 const assignments = { ...(ev.assignments || {}) };
@@ -1803,9 +1820,9 @@ ${body}
         function generateEventHtml(ev, blockIdx) {
             const assignedIds = Object.values(ev.assignments || {}).flatMap(a => Array.isArray(a) ? a.map(p => p.id) : [a.id]);
             const members = addressBook.filter(m => inEventTeams(m, ev));
-            const respondersAvail = members.filter(m => availability[ev.id]?.[m.id] === 'avail' && (!hideAssigned || !assignedIds.includes(m.id)));
+            const respondersAvail = members.filter(m => saysAvailable(ev, m.id) && (!hideAssigned || !assignedIds.includes(m.id)));
             const declined = members.filter(m => (availability[ev.id]?.[m.id] === 'unavailable' || availability[ev.id]?.[m.id] === 'not-avail') && (!hideAssigned || !assignedIds.includes(m.id)));
-            const pending = members.filter(m => !availability[ev.id]?.[m.id] && (!hideAssigned || !assignedIds.includes(m.id)));
+            const pending = members.filter(m => !availability[ev.id]?.[m.id] && !saysAvailable(ev, m.id) && (!hideAssigned || !assignedIds.includes(m.id)));
             const isSunday = isServiceType(ev.type);
             const mandatoryFilled = isSunday && slotsFor(ev.type).every(r => {
                 const raw = ev.assignments?.[r];
@@ -1895,7 +1912,7 @@ ${body}
                 if (hasPeople) {
                     html += '<div class="flex flex-wrap gap-1">';
                     people.forEach(p => {
-                        const isPending = !availability[ev.id]?.[p.id];
+                        const isPending = !saysAvailable(ev, p.id);
                         const chipColor = isPending ? 'bg-[#f6efe1] text-[#b07d2e]' : 'bg-[#e7f0ef] text-[#3d6263]';
                         const safeId = (p.id||'').replace(/'/g,"\\'");
                         const safeName = (p.name||'').replace(/'/g,"\\'");

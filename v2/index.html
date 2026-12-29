@@ -163,12 +163,18 @@
         };
 
         window.submitAll = async () => {
-            // Every ✓/✗ choice is already saved the instant it's clicked. Unanswered dates
-            // are deliberately left blank — never auto-marked Available.
+            /* Every ✓/✗ choice is already saved the instant it's clicked. Nothing is
+               written back for a date left alone: the rota reads it. Somebody who has
+               answered at least one date has told us about the rest by leaving them,
+               so those count as a yes; somebody who has answered none has said
+               nothing at all and is not put on anything. (Martin, 29 Dec 2026) */
             const unanswered = displayedEvents.filter(ev => !availabilityData[ev.id]);
+            const answeredAny = displayedEvents.some(ev => availabilityData[ev.id]);
             if (unanswered.length > 0) {
                 const dateList = unanswered.map(ev => new Date(ev.date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })).join(', ');
-                const proceed = confirm(`You still have ${unanswered.length} date(s) with no answer: ${dateList}\n\nThese will be left blank — the team will see no response from you for them (they are NOT counted as available). Submit anyway?`);
+                const proceed = confirm(answeredAny
+                  ? `You have not marked ${unanswered.length} date(s): ${dateList}\n\nThose will be taken as you being AVAILABLE. Mark anything you cannot do before you finish. Submit?`
+                  : `You have not answered any of the dates.\n\nNothing will be recorded and you will not be put on the rota. Mark the dates you cannot do, and the rest count as you being available. Leave without answering?`);
                 if (!proceed) return;
             }
 
