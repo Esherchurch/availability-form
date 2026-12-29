@@ -668,7 +668,18 @@ async function renderPlayThroughs(title) {
         return its && (its === want || its.includes(want) || want.includes(its));
     }).sort((a, b) => String(a.ourKey || "").localeCompare(String(b.ourKey || "")));
     if (!mine.length) return;
-    box.innerHTML = mine.map(p => {
+    /* One button per key. A song often has the same key twice - the plain
+       play-through and the one with the parts called - and both buttons
+       landed on the same page, which lists both. Two buttons reading "How we
+       play F" only made people wonder which was which. */
+    const seen = new Set();
+    const shown = mine.filter(p => {
+        const k = String(p.ourKey || "") + "|" + String(p.instrument || "");
+        if (seen.has(k)) return false;
+        seen.add(k);
+        return true;
+    });
+    box.innerHTML = shown.map(p => {
         const key = p.ourKey || "";
         const inst = p.instrument ? " (" + p.instrument + ")" : "";
         const href = "EGBC-PlayThrough.html?song=" + encodeURIComponent(title)

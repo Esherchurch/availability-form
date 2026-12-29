@@ -254,7 +254,14 @@
                             </div>
                             <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2">
                                 ${visibleRoles(ev).map(role => {
-                                    const assigned = ev.assignments?.[role]?.name || (choirPlace(role) ? '<span class="text-[#9bc34a]">' + role + '</span>' : '---');
+                                    /* A group place holds everyone who said yes, so it
+                                       arrives as a list. Reading .name off a list gives
+                                       nothing, which used to leave the choir's five
+                                       singers showing as the word "Choir". */
+                                    const raw = ev.assignments?.[role];
+                                    const people = Array.isArray(raw) ? raw : (raw ? [raw] : []);
+                                    const names = people.map(p => p && p.name).filter(Boolean).join(', ');
+                                    const assigned = names || (choirPlace(role) ? '<span class="text-[#9bc34a]">' + role + '</span>' : '---');
                                     return `
                                         <div class="bg-[#f9fafb] p-3 border border-[#e5e7eb] rounded-[8px]">
                                             <div class="text-[12px] text-[#6b7280] mb-0.5">${role}</div>
