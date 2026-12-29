@@ -35,6 +35,7 @@ import { makeSender } from './public-mail.js';
 import { decide, groupEmailsFor } from './compiler-send.js';
 import { partOn, PART_WORDS } from './part-on.js';
 import { officeTeams, isOfficeIn } from './comms-office.js';
+import { replyText } from './reply-list.js';
 import * as MailRoute from './mail-route.js';
 import { isUnder18Record } from './under18.js';
 import { readTeamJobs, teamsFor } from './team-jobs.js';
@@ -251,7 +252,9 @@ export const hubSend = onCall({ region: REGION, memory: '512MiB', timeoutSeconds
   if (!subject) throw new HttpsError('invalid-argument', 'The email needs a subject.');
   const html = String(d.html || '').slice(0, 400000);
   const attachments = cleanAttachments(d.attachments);
-  const replyTo = EMAIL.test(low(d.replyTo)) ? String(d.replyTo).trim().slice(0, 200) : '';
+  /* One address or several (reply-list.js): anything that is not an address
+     is dropped here rather than refusing the whole send. */
+  const replyTo = replyText(d.replyTo);
   /* makeSender checks the recipients and reserves the hour for each
      message; asked once per email that is every known-recipient source
      read again per person. So: once for the whole call, here, with the

@@ -30,6 +30,7 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { resendKey } from './resend-secrets.js';
+import { replyList } from './reply-list.js';
 
 export const SENDING_DOMAIN = 'mail.churchhq.co.uk';
 const API = 'https://api.resend.com/emails';
@@ -64,7 +65,8 @@ export function makeHqSender({ db, emulator = onEmulator, fetchFn, key } = {}) {
       const k = key || (await resendKey()) || '';
       if (!k) throw new Error('no Resend key yet: HQ_RESEND_API_KEY in Google Secret Manager');
       const body = { from: fromFor(msg.fromName), to: [to], subject: row.subject, html: String(msg.html || '') };
-      if (msg.replyTo) body.reply_to = msg.replyTo;
+      const reply = replyList(msg.replyTo);
+      if (reply.length) body.reply_to = reply.length === 1 ? reply[0] : reply;
       if (msg.headers && Object.keys(msg.headers).length) body.headers = msg.headers;
       /* Which church sent it (batch 8): Resend's reports come back to it. */
       const tags = Object.assign({}, msg.tags || {}, db && db.churchId ? { church: db.churchId } : {});

@@ -28,6 +28,7 @@
 export { resendKey } from './resend-secrets.js';
 import { fromFor } from './hq-mail.js';
 import { under18Emails } from './under18.js';
+import { replyList } from './reply-list.js';
 
 /* Who the hub may email: an address in one of these places. Taken from
    Calla's sendEmail's list when the route was built (19 Oct 2026), and
@@ -119,8 +120,10 @@ export async function sendViaResend({ db, key, msg, fetchFn }) {
     from: fromFor(church.name, 'hub'),
     to: msg.to, subject: String(msg.subject || '').slice(0, 300), html: String(msg.html || '')
   };
-  const reply = msg.replyTo || church.enquiryEmail || '';
-  if (reply) body.reply_to = reply;
+  /* One or several (reply-list.js). Resend takes either; the list is sent
+     as a list so every address is a real reply-to, not one long string. */
+  const reply = replyList(msg.replyTo && String(msg.replyTo).trim() ? msg.replyTo : (church.enquiryEmail || ''));
+  if (reply.length) body.reply_to = reply.length === 1 ? reply[0] : reply;
   if (msg.attachments && msg.attachments.length) {
     body.attachments = msg.attachments.map(a => ({ filename: a.filename, content: a.content, content_type: a.type || a.contentType || undefined }));
   }

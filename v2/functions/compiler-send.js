@@ -36,6 +36,7 @@ import { teamsFor } from './team-jobs.js';
 import { isUnder18Record } from './under18.js';
 import * as Notify from './notify.js';
 import { partOn, PART_WORDS } from './part-on.js';
+import { replyText } from './reply-list.js';
 
 const REGION = 'europe-west2';
 const MAX_TO = 50;
@@ -146,7 +147,7 @@ export const compilerSend = onCall({ region: REGION }, async (req) => {
   const html = String(d.html || '').slice(0, 400000);
   if (!subject) throw new HttpsError('invalid-argument', 'The email needs a subject.');
   const send = makeSender({ db: c.db });
-  const out = await send({ to: verdict.to, subject, html, replyTo: String(d.replyTo || '').slice(0, 200) },
+  const out = await send({ to: verdict.to, subject, html, replyTo: replyText(d.replyTo) },
     { source: 'emailCompiler', by: c.uid, byName: String(c.user.name || '') });
   if (!out.ok) throw new HttpsError('unavailable', 'It did not send: ' + (out.error || 'unknown'));
   return { ok: true, stubbed: !!out.stubbed };

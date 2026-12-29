@@ -98,7 +98,8 @@
   function teamCard(t) {
     return '<div class="card" data-team="' + esc(t.id || '') + '">' +
       '<h2 class="tName" style="margin:0 0 4px">' + esc(t.name) + '</h2>' +
-      '<label>Shared email address (optional)</label><input type="email" class="tAddr" maxlength="200" value="' + esc(t.address || '') + '" placeholder="With none, replies go to the sender">' +
+      '<label>Shared email address (optional)</label><input type="text" class="tAddr" maxlength="500" value="' + esc(t.address || '') + '" placeholder="With none, replies go to the sender">'
+      + '<p class="sub" style="margin:4px 0 0">One address, or several separated by commas - replies go to all of them. At most five.</p>' +
       '<div class="two"><div>' + personPicker(t, 'leads', 'Leads') + '</div><div>' + personPicker(t, 'deputies', 'Deputies') + '</div></div>' +
       '<label class="tick"><input type="checkbox" class="tSafe"' + (t.safeguarding ? ' checked' : '') + '>Safeguarding</label>' +
       '<div class="sg tSafeNote"' + (t.safeguarding ? '' : ' style="display:none"') + '>Only its lead and deputy may send as this team: not the Pastor, the office admin or a master admin. The hub keeps only the outline of each email (when, who, subject).</div>' +

@@ -47,6 +47,7 @@ import { onCall, HttpsError } from 'firebase-functions/v2/https';
 import { FieldValue } from 'firebase-admin/firestore';
 import { churchDb, forCaller } from './church-context.js';
 import { paymentsShut } from './payments-gate.js';
+import { replyList, replyText, replyRejects, MAX_REPLY_TO } from './reply-list.js';
 import { makeSender } from './public-mail.js';
 
 const REGION = 'europe-west2';
@@ -136,8 +137,20 @@ export const teamMailSave = onCall({ region: REGION }, forCaller(async (req) => 
   if (!/^[A-Za-z0-9][A-Za-z0-9 &'()._-]{0,79}$/.test(teamId)) throw new HttpsError('invalid-argument', 'Which team?');
   const ref = db().collection('teamMailboxes').doc(teamId);
   if (d.clear) { await ref.delete(); return { ok: true }; }
-  const t = d.team, address = String(t.address || '').trim().toLowerCase().slice(0, 200);
-  if (address && !emailOk(address)) throw new HttpsError('invalid-argument', 'That email address does not look right.');
+  /* ONE ADDRESS OR SEVERAL (Martin, 29 Dec 2026), comma separated. What is
+     not an address is said back rather than quietly dropped: this is the
+     screen where somebody can put it right. */
+  const t = d.team, typed = String(t.address || '').trim().slice(0, 500);
+  const address = replyText(typed);
+  const bad = replyRejects(typed);
+  if (bad.length) {
+    throw new HttpsError('invalid-argument', bad.length === 1
+      ? '"' + bad[0] + '" does not look like an email address.'
+      : 'These do not look like email addresses: ' + bad.join(', '));
+  }
+  if (replyList(typed, Infinity).length > MAX_REPLY_TO) {
+    throw new HttpsError('invalid-argument', 'At most ' + MAX_REPLY_TO + ' addresses for one team.');
+  }
   await ref.set({ address, leads: ids(t.leads), deputies: ids(t.deputies), safeguarding: t.safeguarding === true, ...by });
   return { ok: true, id: teamId };
 }));
