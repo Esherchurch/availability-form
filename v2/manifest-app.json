@@ -1,6 +1,6 @@
 {
-  "name": "Hub",
-  "short_name": "Hub",
+  "name": "EGBC Hub",
+  "short_name": "EGBC",
   "description": "The church, on your phone",
   "start_url": "app.html",
   "id": "/availability-form/v2/app.html",
