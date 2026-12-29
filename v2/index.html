@@ -376,12 +376,39 @@
                     <p class="text-[11px] font-extrabold text-[#6b8281] uppercase tracking-[0.2em]">TEAM MEMBER</p>
                     <h2 id="userName" class="text-2xl font-extrabold"></h2>
                 </div>
+                <div class="flex items-center">
+                <a id="backToHub" href="hub.html" style="display:none" aria-label="Back to the hub" class="flex items-center gap-2 bg-[#eaf2f2] text-[#3d6263] px-4 py-3 rounded-full hover:bg-[#d8e8e8] transition-all shadow-sm text-[12px] font-bold no-underline mr-2">
+                   <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l9-9 9 9M5 10v10a1 1 0 001 1h3a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1h3a1 1 0 001-1V10" /></svg>
+                   Hub
+                </a>
                 <button onclick="location.reload()" aria-label="Not you? Start again" title="Not you? Start again" class="flex items-center gap-2 bg-gray-100 text-gray-500 px-4 py-3 rounded-full hover:bg-gray-200 transition-all shadow-sm text-[12px] font-bold">Not you?
                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" /></svg>
                 </button>
+                </div>
             </header>
             
             <div id="eventList" style="padding-bottom:120px"></div>
+            <script>
+            /* The form is open to anyone with a team email address, so most people
+               reach it from a link in a message and have no hub to go back to: for
+               them a Hub button would land on a sign-in page they do not need. It
+               shows for somebody who came from the hub, or who has signed in on
+               this device. (Martin, 29 Dec 2026) */
+            (function () {
+              try {
+                var a = document.getElementById('backToHub');
+                if (!a) return;
+                var fromHub = document.referrer && document.referrer.indexOf(location.origin) === 0;
+                var signedIn = false;
+                for (var i = 0; i < localStorage.length; i++) {
+                  if (String(localStorage.key(i)).indexOf('firebase:authUser:') === 0) { signedIn = true; break; }
+                }
+                if (!fromHub && !signedIn) return;
+                a.href = (window.matchMedia && matchMedia('(max-width: 700px)').matches) ? 'app.html' : 'hub.html';
+                a.style.display = 'flex';
+              } catch (e) { /* no button, no harm */ }
+            })();
+            </script>
 
             <div id="actionButtons" class="hidden fixed bottom-6 left-0 right-0 px-5 z-50">
                 <div class="max-w-2xl mx-auto glass p-5 rounded-[32px] shadow-2xl border border-[#d1dfdf] flex flex-col sm:flex-row gap-3">

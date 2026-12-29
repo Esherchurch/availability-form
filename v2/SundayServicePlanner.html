@@ -391,8 +391,17 @@ window.keyChanged = async (id) => {
     const ptMatches = await getPlayThroughLinks(title, keys);
     if (ptMatches.length > 0) {
         html += `<div class="mt-3 p-3 bg-[#f0f6f6] rounded-xl border border-dashed border-[#3d6263]">`;
-        html += `<div class="text-[10px] font-semibold uppercase tracking-widest text-[#3d6263] opacity-60 mb-2">&#9654; Play Through Videos</div>`;
+        html += `<div class="text-[10px] font-semibold uppercase tracking-widest text-[#3d6263] opacity-60 mb-1">&#9654; Play Through</div>`;
+        html += `<div class="text-[11px] text-[#3d6263] opacity-70 mb-2 leading-snug">Our own recording of how we play it, in our key &mdash; not the record. Opens with a plain version and one with the parts called out as they come.</div>`;
+        /* One link per key. The plain recording and the one with the parts
+           called share a key and open the same page, which lists both, so two
+           buttons reading "How we play A" only made people wonder which was
+           which. (Martin, 29 Dec 2026) */
+        const ptSeen = new Set();
         ptMatches.forEach(pt => {
+            const ptKey = String(pt.ourKey || '') + '|' + String(pt.instrument || '');
+            if (ptSeen.has(ptKey)) return;
+            ptSeen.add(ptKey);
             const ptUrl = `EGBC-PlayThrough.html?song=${encodeURIComponent(pt.songTitle || pt.title)}&key=${encodeURIComponent(pt.ourKey)}`;
             const inst = pt.instrument ? ` (${pt.instrument})` : '';
             html += `<div class="mb-1.5"><a href="${ptUrl}" target="_blank" class="inline-flex items-center gap-2 text-[11px] bg-[#3d6263] text-white px-3 py-1.5 rounded-lg font-medium hover:opacity-90">&#9654; How we play ${pt.ourKey}${inst}</a></div>`;
@@ -853,8 +862,13 @@ window.emailSchedule = async () => {
             }
             const ptEmailMatches = await getPlayThroughLinks(title, keys);
             if (ptEmailMatches.length > 0) {
-                resourcesHtml += `<div style="margin-top:8px; padding-top:8px; border-top:1px dashed #d1dfdf;"><div style="font-size:13px; color:#3d6263; font-weight:bold; margin-bottom:4px; text-transform:none;">&#9654; Play Through</div>`;
+                resourcesHtml += `<div style="margin-top:8px; padding-top:8px; border-top:1px dashed #d1dfdf;"><div style="font-size:13px; color:#3d6263; font-weight:bold; margin-bottom:2px; text-transform:none;">&#9654; Play Through</div>`;
+                resourcesHtml += `<div style="font-size:12px; color:#6b7280; margin-bottom:4px; line-height:1.5;">How we play it, in our key. A plain version and one with the parts called out.</div>`;
+                const ptSeenEmail = new Set();
                 ptEmailMatches.forEach(pt => {
+                    const ptKey = String(pt.ourKey || '') + '|' + String(pt.instrument || '');
+                    if (ptSeenEmail.has(ptKey)) return;
+                    ptSeenEmail.add(ptKey);
                     const ptUrl = `EGBC-PlayThrough.html?song=${encodeURIComponent(pt.songTitle || pt.title)}&key=${encodeURIComponent(pt.ourKey)}`;
                     const inst = pt.instrument ? ` (${pt.instrument})` : '';
                     resourcesHtml += `<div style="margin-top:3px;"><a href="${ptUrl}" style="color:#3d6263; text-decoration:underline; font-size:13px; font-weight:600;"><font color="#3d6263">&#9654; How we play ${pt.ourKey}${inst}</font></a></div>`;
