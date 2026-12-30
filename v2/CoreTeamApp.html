@@ -1566,9 +1566,16 @@ async function loadSongInfoPanel(title, keys) {
       });
       if (ptMatches.length) {
         html += `<div style="margin-top:10px;padding:10px;background:var(--white);border-radius:10px;border:1px dashed var(--teal);">
-          <div style="font-size:13px;font-weight:600;color:var(--teal);text-transform:none;letter-spacing:normal;margin-bottom:8px;"><i data-lucide="play" style="width:14px;height:14px"></i> Play Through Videos</div>
+          <div style="font-size:13px;font-weight:600;color:var(--teal);text-transform:none;letter-spacing:normal;margin-bottom:2px;"><i data-lucide="play" style="width:14px;height:14px"></i> Play Through</div>
+          <div style="font-size:12px;color:#6b7280;line-height:1.5;margin-bottom:8px;">How we play it, in our key. A plain version and one with the parts called out.</div>
           <div style="display:flex;flex-wrap:wrap;gap:6px;">`;
+        /* One link per key: the plain recording and the one with the parts
+           called share a key and open the same page, which lists both. */
+        const ptSeenCore = new Set();
         ptMatches.forEach(pt => {
+          const ptKey = String(pt.ourKey||'') + '|' + String(pt.instrument||'');
+          if (ptSeenCore.has(ptKey)) return;
+          ptSeenCore.add(ptKey);
           const url = `EGBC-PlayThrough.html?song=${encodeURIComponent(pt.songTitle||pt.title)}&key=${encodeURIComponent(pt.ourKey)}`;
           const lbl = pt.instrument ? `${pt.ourKey} (${pt.instrument})` : pt.ourKey;
           html += `<a href="${url}" target="_blank" style="display:inline-flex;padding:7px 14px;border-radius:8px;background:#7c3aed;color:white;font-size:13px;font-weight:600;text-decoration:none;"><i data-lucide="play" style="width:14px;height:14px"></i> ${lbl}</a>`;
