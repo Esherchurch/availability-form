@@ -58,7 +58,7 @@ const G = {};
       features: ['roomBookings'],
       pages: ['book.html', 'bookings-admin.html', 'hire.html', 'my-booking.html', 'places-admin.html', 'rooms.html', 'room.html', 'catering.html'] },
     { id: 'building', label: 'Building, health and safety', means: 'Maintenance, compliance, risk assessments, the live risk register, evacuation plans, lone working, drivers and vehicles',
-      features: ['maintenance', 'buildingCompliance'],
+      features: ['maintenance', 'buildingCompliance', 'complianceEmails'],
       pages: ['maintenance.html', 'building.html', 'compliance.html', 'assessment.html', 'risk.html', 'ra-print.html', 'hs-settings.html', 'peep.html', 'lone.html', 'transport.html'] },
     { id: 'comms', label: 'Communications', means: 'Notices, the email compiler, the e-news, the card maker, Canva, the picture library and social posts',
       features: ['notices', 'enews', 'cardMaker', 'canva', 'pictureLibrary'],

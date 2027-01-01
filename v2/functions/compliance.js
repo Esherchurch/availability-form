@@ -54,10 +54,21 @@ export async function featureOn(db) {
   return switchOn(db, 'buildingCompliance');
 }
 
+/* THE EMAILS HAVE THEIR OWN SWITCH, off unless a church asks for them
+   (Martin, 1 Jan 2027). The part itself is on for plenty of churches that
+   only want the risk assessments and the checks on screen: EGBC keeps it on
+   because safeguarding's trip assessments print through it. Nobody should
+   start getting post on the first of the month for that. */
+export async function emailsOn(db) {
+  return switchOn(db, 'complianceEmails');
+}
+
 /* The work, with what it needs passed in, so a test can run it on any day. */
 export async function runCompliance({ db, send, today }) {
   today = today || londonDay(new Date());
   if (!(await featureOn(db))) return { off: true, status: [], sent: [] };
+  /* The checks still run and the screens still show them: only the post stops. */
+  const mayEmail = await emailsOn(db);
   const all = (s) => s.docs.map((d) => ({ id: d.id, ...d.data() }));
   const templates = all(await db.collection('complianceTemplates').get());
   const profiles = all(await db.collection('buildingProfiles').get());
@@ -96,7 +107,7 @@ export async function runCompliance({ db, send, today }) {
         (it.note ? '<p>' + esc(it.note) + '</p>' : '') +
         '<p><a href="' + esc(hub + 'building.html') + '" style="background:#3d6263;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">Record it done</a></p>' +
         '<p style="font-size:12px;color:#6b7280">' + esc(GUIDANCE) + '</p></div>';
-      const out = to.length ? await send({ to, subject, html }, { source: 'compliance', kind: 'compliance ' + kind, checkId: it.id }) : { ok: false, error: 'no address' };
+      const out = (to.length && mayEmail) ? await send({ to, subject, html }, { source: 'compliance', kind: 'compliance ' + kind, checkId: it.id }) : { ok: false, error: mayEmail ? 'no address' : 'email is switched off' };
       await mark.set({ checkId: it.id, siteId, kind, due: it.nextDue, to: to.length, at: new Date().toISOString(), ok: !!(out && out.ok), error: (out && out.error) || '' });
       sent.push({ checkId: it.id, kind, to, ok: !!(out && out.ok) });
     }
@@ -118,7 +129,7 @@ export async function runCompliance({ db, send, today }) {
           (s.items.length ? '<ul>' + s.items.map((i) => '<li>' + (i.rag === 'red' ? '<strong>Overdue</strong>' : 'Due soon') + ': ' + esc(i.title) + ' (' + esc(i.basisLabel || '') + ')' + (i.nextDue ? ', ' + esc(words(i.nextDue)) : '') + '</li>').join('') + '</ul>' : '') +
           (s.jobs.length ? '<p>Open safety jobs: ' + s.jobs.length + '</p>' : '')).join('') +
         '<p><a href="' + esc(hub + 'compliance.html') + '">Open Building compliance</a></p><p style="font-size:12px;color:#6b7280">' + esc(GUIDANCE) + '</p></div>';
-      const out = uniq.length ? await send({ to: uniq, subject: 'Building checks: the monthly summary', html }, { source: 'compliance', kind: 'compliance summary' }) : { ok: false, error: 'no address' };
+      const out = (uniq.length && mayEmail) ? await send({ to: uniq, subject: 'Building checks: the monthly summary', html }, { source: 'compliance', kind: 'compliance summary' }) : { ok: false, error: mayEmail ? 'no address' : 'email is switched off' };
       await mark.set({ kind: 'summary', month: today.slice(0, 7), to: uniq.length, at: new Date().toISOString(), ok: !!(out && out.ok) });
       sent.push({ kind: 'summary', to: uniq, ok: !!(out && out.ok) });
     }

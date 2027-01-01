@@ -848,6 +848,11 @@
        (6f3ab9b2: nothing private is saved before switch-over). */
     { name: 'sessionPlanner', label: 'Session planner', on: true, addOn: true },
     { name: 'buildingCompliance', label: 'Building checks', on: true, addOn: true },
+    /* The reminders and the monthly summary go to the office, the trustees
+       and master admins. OFF until a church asks for them: Martin, 1 Jan
+       2027, got a summary with nothing in it because the part was on for
+       the risk assessments, and nobody had asked for email. */
+    { name: 'complianceEmails', label: 'Building checks: email reminders', on: false, addOn: true },
     /* The safeguarding risk register (F-268; the reviewing window, 22 Oct
        2026: on by default). */
     { name: 'safeguardingRegister', label: 'Safeguarding risk register', on: true, addOn: true },
